@@ -38,6 +38,8 @@ function buildConnectionOptions() {
     retryWrites: true,
     retryReads: true,
     bufferCommands: true,
+    // Indexes are built explicitly by ensureIndexes() at boot (in every environment),
+    // not lazily per model, so production never runs without its unique/TTL indexes.
     autoIndex: !config.isProduction,
     appName: 'odyssey-identity',
   };
@@ -108,6 +110,38 @@ async function disconnectDB() {
 }
 
 /**
+ * Builds every registered model's indexes (createIndexes: idempotent, never drops).
+ * Correctness depends on them: unique email, unique refresh-token hash, unique
+ * (userId, slot) cloud save = first-save conflict detection, TTL expiry of tokens.
+ * Call after the models are registered (createApp) and the connection is up.
+ * A failure is logged per model (name/code only: a duplicate-key message can hold
+ * an e-mail) and never stops the service.
+ */
+let indexStatus = {};
+async function ensureIndexes() {
+  const results = {};
+  for (const name of mongoose.modelNames()) {
+    try {
+      await mongoose.model(name).createIndexes();
+      results[name] = 'ok';
+    } catch (err) {
+      results[name] = 'failed';
+      logger.error(
+        { scope: 'mongodb', model: name, err: { name: err && err.name, code: err && err.code } },
+        'Index build failed.'
+      );
+    }
+  }
+  indexStatus = results;
+  logger.info({ scope: 'mongodb', indexes: results }, 'MongoDB indexes ensured.');
+  return results;
+}
+
+function getIndexStatus() {
+  return { ...indexStatus };
+}
+
+/**
  * Lightweight health snapshot for /health/ready. readyState IS the
  * state machine — no separate custom tracking needed.
  */
@@ -117,4 +151,4 @@ function getConnectionHealth() {
   return { state: states[readyState] || 'unknown', readyState };
 }
 
-module.exports = { connectDB, disconnectDB, getConnectionHealth, mongoose };
+module.exports = { connectDB, disconnectDB, getConnectionHealth, ensureIndexes, getIndexStatus, mongoose };

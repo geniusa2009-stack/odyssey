@@ -160,3 +160,27 @@ describe('POST /auth/delete-account (public web page, no app)', () => {
     expect(res.headers['content-security-policy']).not.toContain('script-src');
   });
 });
+
+describe('operator purge of throwaway test accounts', () => {
+  const { purgeTestAccounts, TEST_ACCOUNT_EMAIL } = require('../../src/modules/users/accountDeletion.service');
+  const User = require('../../src/modules/users/user.model');
+
+  test('matches only automated-test addresses; dry run deletes nothing; --apply removes them with their data', async () => {
+    const supertest = require('supertest');
+    const testApp = require('../../src/app')();
+    const pw = 'Purge-test-Passw0rd!';
+    for (const email of ['unreal-abc123@example.com', 'smoke-a-x9y8@example.com', 'player@example.com', 'unreal-abc@gmail.com']) {
+      expect((await supertest(testApp).post('/api/v1/auth/register').send({ email, password: pw, displayName: 'Purge Test' })).status).toBe(201);
+    }
+    expect(TEST_ACCOUNT_EMAIL.test('unreal-abc123@example.com.evil.com')).toBe(false);
+
+    const dry = await purgeTestAccounts();
+    expect(dry.matched.map((u) => u.email).sort()).toEqual(['smoke-a-x9y8@example.com', 'unreal-abc123@example.com']);
+    expect(dry.deleted).toBe(0);
+    expect(await User.countDocuments({})).toBe(4);
+
+    const applied = await purgeTestAccounts({ apply: true });
+    expect(applied.deleted).toBe(2);
+    expect((await User.find({}).lean()).map((u) => u.email).sort()).toEqual(['player@example.com', 'unreal-abc@gmail.com']);
+  });
+});

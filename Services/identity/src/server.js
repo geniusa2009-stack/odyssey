@@ -13,7 +13,7 @@ require('dotenv').config();
 const http = require('http');
 const config = require('./config');
 const createApp = require('./app');
-const { connectDB, disconnectDB } = require('./infrastructure/database/mongoose');
+const { connectDB, disconnectDB, ensureIndexes, mongoose } = require('./infrastructure/database/mongoose');
 const accountDeletion = require('./modules/users/accountDeletion.service');
 const logger = require('./observability/logger');
 
@@ -35,6 +35,15 @@ async function startServer() {
   }
 
   const app = createApp();
+
+  // Models are registered by createApp(); build their indexes as soon as the
+  // database is reachable (now, or when the driver first connects).
+  const buildIndexes = () => ensureIndexes().catch((err) => {
+    logger.error({ err: { message: err.message } }, 'Ensuring MongoDB indexes failed.');
+  });
+  if (mongoose.connection.readyState === 1) buildIndexes();
+  else mongoose.connection.once('connected', buildIndexes);
+
   const server = http.createServer(app);
 
   server.keepAliveTimeout = config.server.keepAliveTimeoutMs;

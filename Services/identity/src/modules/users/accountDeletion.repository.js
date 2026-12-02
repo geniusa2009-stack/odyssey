@@ -41,6 +41,10 @@ async function lockAccount(userId, now) {
   await RefreshToken.updateMany({ userId, revokedAt: null }, { $set: { revokedAt: now } });
 }
 
+async function listUsersByEmailPattern(pattern, limit = 500) {
+  return User.find({ email: { $regex: pattern } }).select('_id email role').limit(limit).lean();
+}
+
 async function listUsersPendingDeletion(limit = 50) {
   return User.find({ deletionRequestedAt: { $ne: null } }).select('_id').limit(limit).lean();
 }
@@ -64,6 +68,7 @@ module.exports = {
   countActiveAdmins,
   lockAccount,
   listUsersPendingDeletion,
+  listUsersByEmailPattern,
   deletePlayerData,
   deleteUser,
 };

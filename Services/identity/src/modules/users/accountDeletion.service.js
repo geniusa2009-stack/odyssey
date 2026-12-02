@@ -80,4 +80,25 @@ async function finishPendingDeletions({ limit = 50 } = {}) {
   return { pending: pending.length, completed };
 }
 
-module.exports = { deleteOwnAccount, deleteAccountWithCredentials, finishPendingDeletions };
+/**
+ * Operator-only (scripts/purgeTestAccounts.js; no HTTP route): removes throwaway
+ * automated-test accounts whose random password was lost (e.g. a test process
+ * killed mid-run). Same lock + delete steps as a user-requested deletion.
+ */
+const TEST_ACCOUNT_EMAIL = /^(smoke-[ab]|unreal|idx|nobody)-[a-z0-9]+@example\.com$/;
+
+async function purgeTestAccounts({ apply = false, now = new Date() } = {}) {
+  const candidates = await repo.listUsersByEmailPattern(TEST_ACCOUNT_EMAIL);
+  const matched = candidates.filter((u) => TEST_ACCOUNT_EMAIL.test(u.email) && u.role !== 'admin');
+  let deleted = 0;
+  if (apply) {
+    for (const u of matched) {
+      await repo.lockAccount(u._id, now);
+      const r = await runSteps(u._id);
+      if (r.completed) deleted += 1;
+    }
+  }
+  return { matched: matched.map((u) => ({ id: String(u._id), email: u.email })), deleted };
+}
+
+module.exports = { deleteOwnAccount, deleteAccountWithCredentials, finishPendingDeletions, purgeTestAccounts, TEST_ACCOUNT_EMAIL };
