@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputActionValue.h"
+#include "OdysseyAvatarComponent.h"
 #include "OdysseyInteractableComponent.h"
 #include "OdysseyInteractorComponent.h"
 #include "OdysseyPowerConsole.h"
@@ -47,6 +48,7 @@ AOdysseyPlayerCharacter::AOdysseyPlayerCharacter()
 	FollowCamera->SetFieldOfView(72.f);
 
 	Interactor = CreateDefaultSubobject<UOdysseyInteractorComponent>(TEXT("Interactor"));
+	Avatar = CreateDefaultSubobject<UOdysseyAvatarComponent>(TEXT("Avatar"));
 }
 
 void AOdysseyPlayerCharacter::PawnClientRestart()

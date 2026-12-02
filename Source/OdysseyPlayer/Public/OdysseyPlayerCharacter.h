@@ -13,6 +13,7 @@
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class UOdysseyAvatarComponent;
 class UOdysseyInteractorComponent;
 class USpringArmComponent;
 struct FInputActionValue;
@@ -28,6 +29,8 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Odyssey|Camera") TObjectPtr<USpringArmComponent> CameraBoom;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Odyssey|Camera") TObjectPtr<UCameraComponent> FollowCamera;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Odyssey|Interaction") TObjectPtr<UOdysseyInteractorComponent> Interactor;
+	// Appearance: imported player mesh + Character Creator colours, or the placeholder astronaut.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Odyssey|Avatar") TObjectPtr<UOdysseyAvatarComponent> Avatar;
 
 	// Enhanced Input assets (created in the editor under /Game/Systems/Input/).
 	UPROPERTY(EditDefaultsOnly, Category = "Odyssey|Input") TObjectPtr<UInputMappingContext> DefaultMapping;
