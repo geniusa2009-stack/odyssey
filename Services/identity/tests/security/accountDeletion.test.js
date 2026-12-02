@@ -150,4 +150,13 @@ describe('POST /auth/delete-account (public web page, no app)', () => {
     expect(res.headers['content-security-policy']).toContain("default-src 'none'");
     expect(res.headers['content-security-policy']).not.toContain('unsafe-inline');
   });
+
+  test('the privacy policy page is served with a strict CSP and links the deletion page', async () => {
+    const res = await request(app).get('/privacy');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('ODYSSEY privacy policy');
+    expect(res.text).toContain('/account/delete');
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(res.headers['content-security-policy']).not.toContain('script-src');
+  });
 });

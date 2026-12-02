@@ -56,3 +56,10 @@ Logs/
 *.aab
 *.obb
 Build/Android/
+# ---- production signing (Google Play upload key) never enters git
+*.p12
+*.pfx
+*.pepk
+*keystore*.properties
+*signing*.properties
+Config/Android/Signing*.ini

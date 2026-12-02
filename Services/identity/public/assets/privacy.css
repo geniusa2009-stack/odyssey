@@ -1,0 +1,6 @@
+table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #1e2733; }
+th { color: var(--ion); font-weight: 600; }
+code { background: #0b1017; border: 1px solid #1e2733; border-radius: 4px; padding: 1px 5px; font-size: .9em; }
+a { color: var(--ion); word-break: break-word; }
+main { max-width: 760px; }

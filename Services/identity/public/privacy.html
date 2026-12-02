@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ODYSSEY privacy policy</title>
+  <link rel="stylesheet" href="/assets/delete-account.css">
+  <link rel="stylesheet" href="/assets/privacy.css">
+</head>
+<body>
+  <main>
+    <p class="brand">ODYSSEY</p>
+<h1>ODYSSEY privacy policy</h1>
+<p><em>Effective: [DATE OF FIRST PUBLICATION]. Publisher: [PUBLISHER / DEVELOPER NAME]. Contact: [SUPPORT E-MAIL]</em></p>
+<p>ODYSSEY is a space-exploration game. This policy explains what the game and its account service collect, why, where the data is stored, and how to delete it. The hosted version of this text is at <code>https://odyssey-identity.onrender.com/privacy</code>.</p>
+<h2>Playing as a guest</h2>
+<p>You can play without an account. Guest progress, settings and character choices are stored <strong>only on your device</strong> and are never sent to us. Uninstalling the game removes them.</p>
+<h2>Data we collect with an account</h2>
+<table><thead><tr><th>Data</th><th>Why</th><th>Required?</th></tr></thead><tbody><tr><td>E-mail address</td><td>Signing in, telling accounts apart, deleting your account on the web</td><td>Required for an account</td></tr><tr><td>Display name (callsign)</td><td>Shown to you in the game</td><td>Required for an account. It can be any name; it doesn't have to be your real name.</td></tr><tr><td>Password</td><td>Signing in. We store only a one-way bcrypt hash, never the password itself.</td><td>Required for an account</td></tr><tr><td>Character and customization choices</td><td>Rebuilding your character on any device</td><td>Optional</td></tr><tr><td>Game settings</td><td>Restoring your settings on another device</td><td>Optional</td></tr><tr><td>Game progress: progression, mission progress, discoveries, unlocks</td><td>Restoring your progress</td><td>Optional</td></tr><tr><td>Cloud saves (up to 3), each with its save time, game version and a device label such as "Android"</td><td>Restoring your game on another device</td><td>Optional</td></tr><tr><td>Session records: a hashed sign-in token and your device's browser/app identification string (User-Agent), for each signed-in device</td><td>Keeping you signed in and detecting stolen sessions</td><td>Required while signed in</td></tr></tbody></table>
+<p><strong>Technical logs:</strong> our hosting provider records requests to the service, including your IP address, the User-Agent, the time, and the address requested (passwords, tokens and e-mail addresses are masked). These logs are used only to run and protect the service, and are kept only for the provider's log-retention period.</p>
+<p><strong>What we don't collect:</strong> precise or approximate location, contacts, photos, files, microphone, camera, advertising IDs, device hardware IDs, payment information, or browsing history.</p>
+<p><strong>What the game doesn't contain:</strong></p>
+<ul><li>advertising SDKs;</li><li>third-party analytics or tracking SDKs;</li><li>chat, friend lists or public profiles;</li><li>in-app purchases.</li></ul>
+<h2>How the data is used</h2>
+<p>Your data is used only to provide the game: your account, sign-in, your character, settings, progress and saves, and to keep the service secure. It isn't sold, used for advertising, or used to build profiles.</p>
+<h2>Where it's stored and who processes it</h2>
+<table><thead><tr><th>Data</th><th>Stored with</th></tr></thead><tbody><tr><td>Account data</td><td>MongoDB Atlas (database hosting)</td></tr><tr><td>The account service and its logs</td><td>Render (application hosting)</td></tr></tbody></table>
+<p>Both act only as our service providers, and data is encrypted in transit (HTTPS/TLS). We don't share your data with anyone else, except where the law requires it.</p>
+<h2>Retention</h2>
+<table><thead><tr><th>Data</th><th>Kept until</th></tr></thead><tbody><tr><td>Account data, character, settings, progress and saves</td><td>You delete your account</td></tr><tr><td>Each session record</td><td>It expires (30 days after last use) or you sign out</td></tr><tr><td>Technical logs</td><td>The hosting provider's log-retention period ends</td></tr></tbody></table>
+<h2>Deleting your account</h2>
+<p>You can delete your account in two ways:</p>
+<ul><li><strong>In the game:</strong> Settings → Account → Delete Account.</li><li><strong>Without the game:</strong> at <strong>https://odyssey-identity.onrender.com/account/delete</strong>.</li></ul>
+<p>Deletion is permanent and immediate. It removes:</p>
+<ul><li>your account (e-mail, display name, password hash);</li><li>your character, settings, progress, discoveries and unlocks;</li><li>every cloud save;</li><li>all sessions on every device.</li></ul>
+<p>Nothing is kept after deletion. Saves stored only on your device are removed by uninstalling the game.</p>
+<h2>Children and students</h2>
+<p>ODYSSEY may be played by students. It has no chat, no messaging between players, no public profiles and no advertising. If you believe a child has created an account without appropriate consent, contact us and we'll delete it.</p>
+<h2>Security</h2>
+<p>Measures we take:</p>
+<ul><li>passwords are stored as bcrypt hashes;</li><li>access tokens are short-lived;</li><li>sign-in tokens are rotated, and theft is detected;</li><li>requests are rate-limited;</li><li>data travels over HTTPS only.</li></ul>
+<h2>Changes</h2>
+<p>We'll update this page and its effective date if the policy changes. Material changes will be shown in the game.</p>
+<h2>Contact</h2>
+<p>[SUPPORT E-MAIL]</p>
+  </main>
+</body>
+</html>

@@ -104,6 +104,15 @@ function createApp() {
     );
     res.sendFile(path.join(__dirname, '..', 'public', 'delete-account.html'));
   });
+  // Public privacy policy (Play Console privacy-policy URL), generated from
+  // Docs/GooglePlay/PRIVACY_POLICY.md by scripts/build_privacy_page.py.
+  app.get('/privacy', (req, res) => {
+    res.set(
+      'Content-Security-Policy',
+      "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    );
+    res.sendFile(path.join(__dirname, '..', 'public', 'privacy.html'));
+  });
   app.use('/assets', express.static(path.join(__dirname, '..', 'public', 'assets'), { maxAge: '1h' }));
 
   app.get('/', (req, res) => {
