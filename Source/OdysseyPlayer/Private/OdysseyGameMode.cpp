@@ -25,6 +25,9 @@
 #include "OdysseyInteractableComponent.h"
 #include "OdysseyInteractorComponent.h"
 #include "OdysseyTouchControls.h"
+#include "OdysseySaveSubsystem.h"
+#include "OdysseySettingsSubsystem.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "OdysseySemanticAnchor.h"
 #include "OdysseyWorldSubsystem.h"
 
@@ -162,6 +165,22 @@ void AOdysseyPlayerController::TickTouch()
 	{
 		return;
 	}
+	// Player settings (Controls / Accessibility) — cheap to apply every tick, always current.
+	if (const UOdysseySettingsSubsystem* SS = UOdysseySettingsSubsystem::Get(this))
+	{
+		const FOdysseyPlayerSettings& S = SS->GetSettings();
+		Touch->LookScale = FVector2f(S.LookSensitivityX, S.LookSensitivityY);
+		Touch->bInvertY = S.bInvertY;
+		Touch->StickScale = S.JoystickSize;
+		Touch->StickOpacity = S.JoystickOpacity;
+		Touch->ButtonScale = S.ButtonScale;
+		Touch->bHighContrast = S.bHighContrast;
+		if (C->CameraBoom)
+		{
+			if (BaseArmLength <= 0.f) BaseArmLength = C->CameraBoom->TargetArmLength;
+			C->CameraBoom->TargetArmLength = BaseArmLength * S.CameraDistance;
+		}
+	}
 	const FVector2D Move = Touch->GetMove();
 	if (!Move.IsNearlyZero(0.05))
 	{
@@ -183,9 +202,9 @@ void AOdysseyPlayerController::TickTouch()
 	if (const UOdysseyInteractableComponent* F = I ? I->GetFocused() : nullptr)
 	{
 		Prompt = F->GetPromptState() == EOdysseyPromptState::Offline && UOdysseyBackendSubsystem::IsOfflineDemo()
-			? FString(TEXT("Live station link required — offline demo")) : F->PromptText.ToString();
+			? FString(TEXT("Live station link required — offline simulation")) : F->PromptText.ToString();
 	}
-	Touch->SetStatus(UOdysseyBackendSubsystem::IsOfflineDemo() ? TEXT("EARTH COMMAND  ·  JUDGE DEMO  ·  OFFLINE") : TEXT(""), Prompt);
+	Touch->SetStatus(UOdysseyBackendSubsystem::IsOfflineDemo() ? TEXT("EARTH COMMAND  ·  OFFLINE SIMULATION") : TEXT(""), Prompt);
 }
 
 void AOdysseyPlayerController::HandleTouchButton(FName Id)
@@ -302,6 +321,12 @@ void AOdysseyPlayerController::BeginPlay()
 			Touch->OnPressed.BindUObject(this, &AOdysseyPlayerController::HandleTouchButton);
 			Touch->AddToViewport(20);
 		}
+	}
+	if (UOdysseySaveSubsystem* Saves = UOdysseySaveSubsystem::Get(this); Saves && TourStep < 0)
+	{
+		Saves->SetLocation(TEXT("earth_command"));
+		Saves->RecordDiscovery(TEXT("earth_command.station"));
+		Saves->SyncActiveSlot();
 	}
 	if (IsLocalController() && HUDClass)
 	{

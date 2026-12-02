@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ODYSSEY secure session storage (Android). Adds three methods to GameActivity used over JNI by
+  FOdysseySecureStore: values are encrypted with AES-256-GCM using a non-exportable key generated in
+  the Android Keystore, and the ciphertext is kept in app-private SharedPreferences. Only the refresh
+  token (needed to restore a session) is stored; access tokens stay in memory; passwords never stored.
+  If the key or blob cannot be used (restore on another device, keystore reset), reads return "" and the
+  player simply signs in again.
+-->
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+	<gameActivityImportAdditions>
+		<insert>
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+		</insert>
+	</gameActivityImportAdditions>
+
+	<gameActivityClassAdditions>
+		<insert>
+	private static final String ODY_SECURE_KEY_ALIAS = "odyssey_session_key_v1";
+	private static final String ODY_SECURE_PREFS = "odyssey_secure_v1";
+
+	private SecretKey odysseySecureKey() throws Exception
+	{
+		KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+		ks.load(null);
+		if (!ks.containsAlias(ODY_SECURE_KEY_ALIAS))
+		{
+			KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+			kg.init(new KeyGenParameterSpec.Builder(ODY_SECURE_KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+				.setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+				.setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+				.setKeySize(256)
+				.build());
+			return kg.generateKey();
+		}
+		return ((KeyStore.SecretKeyEntry) ks.getEntry(ODY_SECURE_KEY_ALIAS, null)).getSecretKey();
+	}
+
+	public boolean AndroidThunkJava_OdysseySecurePut(String key, String value)
+	{
+		try
+		{
+			Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+			c.init(Cipher.ENCRYPT_MODE, odysseySecureKey());
+			byte[] ct = c.doFinal(value.getBytes("UTF-8"));
+			String blob = Base64.encodeToString(c.getIV(), Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
+			return getSharedPreferences(ODY_SECURE_PREFS, MODE_PRIVATE).edit().putString(key, blob).commit();
+		}
+		catch (Exception e)
+		{
+			Log.debug("[ODYSSEY] secure store: write failed");
+			return false;
+		}
+	}
+
+	public String AndroidThunkJava_OdysseySecureGet(String key)
+	{
+		try
+		{
+			String blob = getSharedPreferences(ODY_SECURE_PREFS, MODE_PRIVATE).getString(key, null);
+			if (blob == null) return "";
+			int sep = blob.indexOf(':');
+			if (sep &lt;= 0) return "";
+			byte[] iv = Base64.decode(blob.substring(0, sep), Base64.NO_WRAP);
+			byte[] ct = Base64.decode(blob.substring(sep + 1), Base64.NO_WRAP);
+			Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+			c.init(Cipher.DECRYPT_MODE, odysseySecureKey(), new GCMParameterSpec(128, iv));
+			return new String(c.doFinal(ct), "UTF-8");
+		}
+		catch (Exception e)
+		{
+			Log.debug("[ODYSSEY] secure store: read failed (session will not be restored)");
+			return "";
+		}
+	}
+
+	public void AndroidThunkJava_OdysseySecureRemove(String key)
+	{
+		getSharedPreferences(ODY_SECURE_PREFS, MODE_PRIVATE).edit().remove(key).commit();
+	}
+		</insert>
+	</gameActivityClassAdditions>
+</root>

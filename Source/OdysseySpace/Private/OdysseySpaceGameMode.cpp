@@ -19,6 +19,10 @@
 #include "OdysseySpace.h"
 #include "OdysseySpaceHUDWidget.h"
 #include "OdysseyTouchControls.h"
+#include "OdysseyAccountScreen.h"
+#include "OdysseyAccountSubsystem.h"
+#include "OdysseySaveSubsystem.h"
+#include "OdysseySettingsSubsystem.h"
 #include "OdysseyTransitDirector.h"
 #include "ShaderCompiler.h"
 #include "UnrealClient.h"
@@ -42,6 +46,7 @@ FText AOdysseySpacePlayerController::MenuLabel(int32 Index)
 	{
 	case 0: return NSLOCTEXT("OdysseySpace", "MenuMission", "BEGIN MISSION");
 	case 1: return NSLOCTEXT("OdysseySpace", "MenuTransit", "SOLAR TRANSIT");
+	case 2: return NSLOCTEXT("OdysseySpace", "MenuSettings", "SETTINGS");
 	default: return NSLOCTEXT("OdysseySpace", "MenuExit", "EXIT");
 	}
 }
@@ -52,6 +57,7 @@ FText AOdysseySpacePlayerController::MenuDetail(int32 Index)
 	{
 	case 0: return NSLOCTEXT("OdysseySpace", "MenuMissionDetail", "Descend to Earth Command and take your station");
 	case 1: return NSLOCTEXT("OdysseySpace", "MenuTransitDetail", "Fly OTV-1 Meridian between Earth, the Moon and Mars");
+	case 2: return NSLOCTEXT("OdysseySpace", "MenuSettingsDetail", "Graphics, controls, audio, accessibility and your account");
 	default: return NSLOCTEXT("OdysseySpace", "MenuExitDetail", "Leave ODYSSEY");
 	}
 }
@@ -104,8 +110,16 @@ void AOdysseySpacePlayerController::BeginPlay()
 	ConsoleCommand(TEXT("Odyssey.Debug.Overlay 0"));
 
 	bCapture = FParse::Param(FCommandLine::Get(), TEXT("OdysseyCapture"));
+	if (UOdysseySaveSubsystem* Saves = UOdysseySaveSubsystem::Get(this))
+	{
+		Saves->OnConflict.AddDynamic(this, &AOdysseySpacePlayerController::HandleSaveConflict);
+	}
 	// -OdysseySkipIntro, or ?SkipIntro when returning from Earth Command
 	bSkipIntroRequested = FParse::Param(FCommandLine::Get(), TEXT("OdysseySkipIntro")) || GetWorld()->URL.HasOption(TEXT("SkipIntro"));
+	if (const UOdysseySettingsSubsystem* SS = UOdysseySettingsSubsystem::Get(this); SS && SS->GetSettings().bReducedMotion)
+	{
+		bSkipIntroRequested = true;  // accessibility: no animated logo sequence
+	}
 	SetFlow(EOdysseySpaceFlow::Intro);  // black hold until shaders are ready, then the logo plays
 	if (bCapture)
 	{
@@ -213,6 +227,16 @@ void AOdysseySpacePlayerController::PlayerTick(float DeltaTime)
 	{
 		SetFlow(EOdysseySpaceFlow::Menu);
 	}
+	if (Flow == EOdysseySpaceFlow::Menu && !bWelcomeChecked && !bCapture && IsLocalController())
+	{
+		// Logo -> Welcome for players without a session; returning guests / signed-in players go straight on.
+		bWelcomeChecked = true;
+		const UOdysseyAccountSubsystem* A = UOdysseyAccountSubsystem::Get(this);
+		if (A && (A->GetState() == EOdysseyAccountState::SignedOut || A->GetState() == EOdysseyAccountState::Unknown))
+		{
+			OpenAccountScreen(static_cast<uint8>(EOdysseyAccountPage::Welcome));
+		}
+	}
 	if (Flow == EOdysseySpaceFlow::Descending)
 	{
 		DescendTime += DeltaTime;
@@ -236,6 +260,13 @@ void AOdysseySpacePlayerController::UpdateTouch()
 	{
 		return;
 	}
+	if (const UOdysseySettingsSubsystem* SS = UOdysseySettingsSubsystem::Get(this))
+	{
+		Touch->ButtonScale = SS->GetSettings().ButtonScale;
+		Touch->bHighContrast = SS->GetSettings().bHighContrast;
+	}
+	// While the account / settings overlay is open, the touch layer must not take its touches.
+	Touch->SetVisibility(AccountScreen && AccountScreen->IsInViewport() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	const bool bTravel = Director && Director->IsTraveling();
 	const bool bAligning = Director && Director->GetTelemetry().Phase == EOdysseyTransitPhase::Aligning;
 	const AOdysseyCelestialBody* Cur = Director ? Director->GetBody(Director->GetCurrentBody()) : nullptr;
@@ -382,6 +413,9 @@ void AOdysseySpacePlayerController::Confirm()
 		case 1:
 			EnterNavigation();
 			break;
+		case 2:
+			OpenAccountScreen(static_cast<uint8>(EOdysseyAccountPage::Settings));
+			break;
 		default:
 			UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 			break;
@@ -458,6 +492,44 @@ void AOdysseySpacePlayerController::HandleArrived(int32 BodyIndex)
 	{
 		SelectedBody = (BodyIndex + 1) % Director->NumBodies();
 	}
+	// Progress: reaching a body is a discovery (saved locally; synced when signed in).
+	const AOdysseyCelestialBody* B = Director ? Director->GetBody(BodyIndex) : nullptr;
+	if (UOdysseySaveSubsystem* Saves = UOdysseySaveSubsystem::Get(this); B && Saves)
+	{
+		const FString Id = B->BodyId.ToString();
+		Saves->SetLocation(Id);
+		Saves->RecordDiscovery(Id + TEXT(".orbit"));
+		Saves->SyncActiveSlot();
+	}
+}
+
+void AOdysseySpacePlayerController::OpenAccountScreen(uint8 InPage)
+{
+	if (!AccountScreen)
+	{
+		AccountScreen = CreateWidget<UOdysseyAccountScreen>(this, UOdysseyAccountScreen::StaticClass());
+		if (!AccountScreen) return;
+		AccountScreen->OnClosed.AddUObject(this, &AOdysseySpacePlayerController::CloseAccountScreen);
+	}
+	if (!AccountScreen->IsInViewport()) AccountScreen->AddToViewport(30);  // above logo + touch controls
+	AccountScreen->ShowPage(static_cast<EOdysseyAccountPage>(InPage));
+	FInputModeUIOnly Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+	bShowMouseCursor = !UOdysseyTouchControls::ShouldUseTouch();
+}
+
+void AOdysseySpacePlayerController::CloseAccountScreen()
+{
+	if (AccountScreen) AccountScreen->RemoveFromParent();
+	SetInputMode(FInputModeGameOnly());
+	bShowMouseCursor = false;
+}
+
+void AOdysseySpacePlayerController::HandleSaveConflict(const FOdysseySaveConflict& InConflict)
+{
+	OpenAccountScreen(static_cast<uint8>(EOdysseyAccountPage::Conflict));
+	if (AccountScreen) AccountScreen->ShowConflict(InConflict);
 }
 
 void AOdysseySpacePlayerController::LogPerf(const FString& Tag) const

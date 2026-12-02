@@ -60,4 +60,5 @@ private:
 	void TickTouch();
 	void HandleTouchButton(FName Id);
 	UPROPERTY() TObjectPtr<class UOdysseyTouchControls> Touch;
+	float BaseArmLength = 0.f;
 };

@@ -102,7 +102,7 @@ const FOdysseyTouchButton* UOdysseyTouchControls::HitButton(const FVector2f& P, 
 	for (const FOdysseyTouchButton& B : Buttons)
 	{
 		// touch slop: the hit circle is 20 % larger than the drawn one
-		if (B.bVisible && FVector2f::Distance(P, ButtonCentre(B, Min, Max, S)) <= B.Radius * S * 1.2f)
+		if (B.bVisible && FVector2f::Distance(P, ButtonCentre(B, Min, Max, S)) <= B.Radius * ButtonScale * S * 1.2f)
 		{
 			return &B;
 		}
@@ -153,7 +153,7 @@ FReply UOdysseyTouchControls::Update(uint32 Pointer, const FGeometry& Geo, const
 	const float S = Geo.GetLocalSize().Y;
 	if (F->Kind == EKind::Stick)
 	{
-		const float R = S * 0.11f;
+		const float R = S * 0.11f * StickScale;
 		FVector2f D = P - StickCentre;
 		if (D.Size() > R) D = D.GetSafeNormal() * R;
 		StickKnob = StickCentre + D;
@@ -163,7 +163,8 @@ FReply UOdysseyTouchControls::Update(uint32 Pointer, const FGeometry& Geo, const
 	{
 		const FVector2f D = P - F->Last;
 		// normalise to a 1080-unit-high screen so sensitivity is the same on every device
-		LookAccum += FVector2D(D.X, D.Y) * (1080.f / FMath::Max(1.f, S)) * LookSensitivity;
+		const float K = (1080.f / FMath::Max(1.f, S)) * LookSensitivity;
+		LookAccum += FVector2D(D.X * K * LookScale.X, D.Y * K * LookScale.Y * (bInvertY ? -1.f : 1.f));
 	}
 	F->Last = P;
 	return FReply::Handled();
@@ -227,19 +228,21 @@ int32 UOdysseyTouchControls::NativePaint(const FPaintArgs& Args, const FGeometry
 	Layout(Size, Min, Max, S);
 
 	// movement stick: faint resting hint, full base + knob while held
+	const float Op = StickOpacity;
+	const float Hc = bHighContrast ? 1.6f : 1.f;  // high contrast: stronger fills and outlines
 	if (bStick)
 	{
-		const float R = S * 0.11f;
+		const float R = S * 0.11f * StickScale;
 		if (bStickActive)
 		{
-			Disc(Out, LayerId, G, StickCentre, R, A(GraphiteC, 0.35f), A(WhiteC, 0.55f), 1.5f);
-			Disc(Out, LayerId + 1, G, StickKnob, R * 0.42f, A(IonC, 0.55f), A(WhiteC, 0.9f), 1.5f);
+			Disc(Out, LayerId, G, StickCentre, R, A(GraphiteC, FMath::Min(1.f, 0.35f * Hc) * Op), A(WhiteC, FMath::Min(1.f, 0.55f * Hc) * Op), 1.5f * Hc);
+			Disc(Out, LayerId + 1, G, StickKnob, R * 0.42f, A(IonC, FMath::Min(1.f, 0.55f * Hc) * Op), A(WhiteC, 0.9f * Op), 1.5f * Hc);
 		}
 		else
 		{
 			const FVector2f Rest(Min.X + R * 1.25f, Max.Y - R * 1.25f);
-			Disc(Out, LayerId, G, Rest, R, A(GraphiteC, 0.18f), A(WhiteC, 0.28f), 1.f);
-			Disc(Out, LayerId + 1, G, Rest, R * 0.42f, A(WhiteC, 0.12f), A(WhiteC, 0.35f), 1.f);
+			Disc(Out, LayerId, G, Rest, R, A(GraphiteC, FMath::Min(1.f, 0.18f * Hc) * Op), A(WhiteC, FMath::Min(1.f, 0.28f * Hc) * Op), 1.f * Hc);
+			Disc(Out, LayerId + 1, G, Rest, R * 0.42f, A(WhiteC, 0.12f * Op), A(WhiteC, FMath::Min(1.f, 0.35f * Hc) * Op), 1.f * Hc);
 			CentredText(Out, LayerId + 2, G, Rest + FVector2f(0.f, R * 1.25f), TEXT("MOVE"),
 				FCoreStyle::GetDefaultFontStyle("Bold", FMath::Max(9.f, S * 0.017f)), A(WhiteC, 0.55f));
 		}
@@ -275,12 +278,12 @@ int32 UOdysseyTouchControls::NativePaint(const FPaintArgs& Args, const FGeometry
 	{
 		if (!B.bVisible) continue;
 		const FVector2f C = ButtonCentre(B, Min, Max, S);
-		const float R = B.Radius * S;
+		const float R = B.Radius * ButtonScale * S;
 		const bool bDown = Held.Contains(B.Id);
-		const FLinearColor Fill = B.bPrimary ? A(IonC, bDown ? 0.95f : 0.7f) : A(GraphiteC, bDown ? 0.85f : 0.55f);
-		const FLinearColor Edge = B.bPrimary ? A(WhiteC, 0.95f) : A(bDown ? IonC : WhiteC, 0.7f);
-		Disc(Out, LayerId + 3, G, C, R * (bDown ? 0.94f : 1.f), Fill, Edge, 1.5f);
-		const float FontSize = FMath::Max(9.f, S * (B.Label.Len() > 7 ? 0.0165f : 0.021f));
+		const FLinearColor Fill = B.bPrimary ? A(IonC, bDown ? 0.95f : (bHighContrast ? 0.95f : 0.7f)) : A(GraphiteC, bDown ? 0.85f : (bHighContrast ? 0.9f : 0.55f));
+		const FLinearColor Edge = B.bPrimary ? A(WhiteC, 0.95f) : A(bDown ? IonC : WhiteC, bHighContrast ? 1.f : 0.7f);
+		Disc(Out, LayerId + 3, G, C, R * (bDown ? 0.94f : 1.f), Fill, Edge, bHighContrast ? 2.5f : 1.5f);
+		const float FontSize = FMath::Max(9.f, S * ButtonScale * (B.Label.Len() > 7 ? 0.0165f : 0.021f));
 		CentredText(Out, LayerId + 4, G, C, B.Label, FCoreStyle::GetDefaultFontStyle("Bold", FontSize), B.bPrimary ? GraphiteC : WhiteC);
 	}
 	return Super::NativePaint(Args, G, Cull, Out, LayerId + 5, Style, bParentEnabled);

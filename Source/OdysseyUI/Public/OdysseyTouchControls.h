@@ -53,6 +53,14 @@ public:
 
 	float LookSensitivity = 0.11f;
 
+	// Player settings (Settings > Controls / Accessibility), pushed by the owning controller.
+	FVector2f LookScale = FVector2f(1.f, 1.f);
+	bool bInvertY = false;
+	float StickScale = 1.f;
+	float StickOpacity = 1.f;
+	float ButtonScale = 1.f;
+	bool bHighContrast = false;
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,

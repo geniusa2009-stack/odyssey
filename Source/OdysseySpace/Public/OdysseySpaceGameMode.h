@@ -17,6 +17,8 @@ class AOdysseyTransitDirector;
 class UOdysseyLogoWidget;
 class UOdysseySpaceHUDWidget;
 class UOdysseyTouchControls;
+class UOdysseyAccountScreen;
+struct FOdysseySaveConflict;
 
 UENUM(BlueprintType)
 enum class EOdysseySpaceFlow : uint8
@@ -55,7 +57,7 @@ public:
 	AOdysseyTransitDirector* GetDirector() const { return Director; }
 	UOdysseyLogoWidget* GetLogo() const { return Logo; }
 
-	static constexpr int32 NumMenuItems = 3;
+	static constexpr int32 NumMenuItems = 4;  // Begin Mission, Solar Transit, Settings, Exit
 	static FText MenuLabel(int32 Index);
 	static FText MenuDetail(int32 Index);
 
@@ -101,6 +103,13 @@ private:
 	void HandleTouchButton(FName Id);
 	bool HandleTouchTap(FVector2f Pos, FVector2f Screen);
 	UPROPERTY(Transient) TObjectPtr<UOdysseyTouchControls> Touch;
+
+	// Production account / settings overlay (Welcome after the logo for players without a session).
+	void OpenAccountScreen(uint8 Page);
+	void CloseAccountScreen();
+	UFUNCTION() void HandleSaveConflict(const FOdysseySaveConflict& Conflict);
+	UPROPERTY(Transient) TObjectPtr<UOdysseyAccountScreen> AccountScreen;
+	bool bWelcomeChecked = false;
 	FString TouchLayout;
 
 	// scripted validation tour
