@@ -197,6 +197,9 @@ struct FRun
 			PC->SelectBody(1);
 			ResetLeg();
 			PC->Confirm();
+			// Aligning lasts until the orbit lines up with the target: zero frames when it already
+			// does. Record the phase the request enters synchronously, independent of frame timing.
+			Sample();
 			Go(EStep::TravelMoon);
 			return false;
 		case EStep::TravelMoon:
@@ -215,6 +218,9 @@ struct FRun
 			PC->SelectBody(2);
 			ResetLeg();
 			PC->Confirm();
+			// Aligning lasts until the orbit lines up with the target: zero frames when it already
+			// does. Record the phase the request enters synchronously, independent of frame timing.
+			Sample();
 			Go(EStep::TravelMars);
 			return false;
 		case EStep::TravelMars:

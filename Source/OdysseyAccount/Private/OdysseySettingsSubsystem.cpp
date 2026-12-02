@@ -95,7 +95,7 @@ void UOdysseySettingsSubsystem::HandleAccountState(EOdysseyAccountState)
 void UOdysseySettingsSubsystem::Load()
 {
 	LoadedOwner = SlotName();
-	Settings = FOdysseyPlayerSettings();
+	Settings = PlatformDefaults();
 	if (const UOdysseySettingsSave* S = Cast<UOdysseySettingsSave>(UGameplayStatics::LoadGameFromSlot(LoadedOwner, 0)))
 	{
 		Settings = S->Settings;
@@ -139,9 +139,17 @@ void UOdysseySettingsSubsystem::SetSettings(const FOdysseyPlayerSettings& In)
 	OnChanged.Broadcast();
 }
 
+FOdysseyPlayerSettings UOdysseySettingsSubsystem::PlatformDefaults()
+{
+	FOdysseyPlayerSettings D;
+	// Phones start at 30 fps (thermals/battery); desktop starts at 60.
+	D.FrameRate = (PLATFORM_ANDROID || PLATFORM_IOS) ? 30 : 60;
+	return D;
+}
+
 void UOdysseySettingsSubsystem::ResetToDefaults()
 {
-	SetSettings(FOdysseyPlayerSettings());
+	SetSettings(PlatformDefaults());
 }
 
 void UOdysseySettingsSubsystem::Apply() const

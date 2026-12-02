@@ -82,6 +82,8 @@ public:
 	// Validate (clamp), apply to the engine, persist locally and (signed in) sync to the profile.
 	void SetSettings(const FOdysseyPlayerSettings& NewSettings);
 	void ResetToDefaults();
+	// Defaults for this platform (frame rate differs between phones and desktop).
+	static FOdysseyPlayerSettings PlatformDefaults();
 
 	// Capability queries — the Settings UI only shows options that do something here.
 	bool SupportsUltra() const;
