@@ -1,5 +1,6 @@
 // UNREAL_EDITOR_VERIFICATION_REQUIRED: not yet compiled with UnrealBuildTool 5.8.
 // Settings (per-environment backend config), semantic id types and registry, string conversion, logging.
+using System.IO;
 using UnrealBuildTool;
 
 public class OdysseyCore : ModuleRules
@@ -10,5 +11,11 @@ public class OdysseyCore : ModuleRules
 		CppStandard = CppStandardVersion.Cpp20;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "OdysseyAPI" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "JsonUtilities" });
+		if (Target.Platform == UnrealTargetPlatform.Android)
+		{
+			// Play release bundles come out of UE unsigned; the upload key signs a copy afterwards
+			// (no keystore password in any ini or generated Gradle file).
+			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "OdysseyPlaySigning_UPL.xml"));
+		}
 	}
 }

@@ -24,8 +24,8 @@ namespace
 	const FLinearColor Asphalt(0.08f, 0.085f, 0.09f);
 	const FLinearColor PadGrey(0.30f, 0.30f, 0.31f);
 	const FLinearColor Marking(0.95f, 0.95f, 0.92f);
-	const FLinearColor Amber(1.f, 0.62f, 0.1f);
-	const FLinearColor Ion(0.29f, 0.72f, 1.f);
+	const FLinearColor SurfaceAmber(1.f, 0.62f, 0.1f);
+	const FLinearColor SurfaceIon(0.29f, 0.72f, 1.f);
 }
 
 AOdysseySurfaceComplex::AOdysseySurfaceComplex()
@@ -109,11 +109,11 @@ void AOdysseySurfaceComplex::Build()
 	{
 		for (int32 Side = -1; Side <= 1; Side += 2)
 		{
-			OdysseyShapeKit::Add(this, RootComponent, *FString::Printf(TEXT("Edge_%d_%d"), (int32)(X / 100), Side + 1), 2, FVector(X, Side * 1550.0, 15), FRotator::ZeroRotator, FVector(0.25f), Amber, false, 6.f);
+			OdysseyShapeKit::Add(this, RootComponent, *FString::Printf(TEXT("Edge_%d_%d"), (int32)(X / 100), Side + 1), 2, FVector(X, Side * 1550.0, 15), FRotator::ZeroRotator, FVector(0.25f), SurfaceAmber, false, 6.f);
 		}
 	}
-	OdysseyShapeKit::Add(this, RootComponent, TEXT("LeadIn"), 0, FVector(G.X + 9000.0, 0, 1), FRotator::ZeroRotator, FVector(60.f, 0.3f, 0.02f), Amber, false, 1.f);
-	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadRing"), 1, FVector(PadLocation.X, PadLocation.Y, 1), FRotator::ZeroRotator, FVector(36.f, 36.f, 0.02f), Ion, false, 0.6f);
+	OdysseyShapeKit::Add(this, RootComponent, TEXT("LeadIn"), 0, FVector(G.X + 9000.0, 0, 1), FRotator::ZeroRotator, FVector(60.f, 0.3f, 0.02f), SurfaceAmber, false, 1.f);
+	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadRing"), 1, FVector(PadLocation.X, PadLocation.Y, 1), FRotator::ZeroRotator, FVector(36.f, 36.f, 0.02f), SurfaceIon, false, 0.6f);
 	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadCore"), 1, FVector(PadLocation.X, PadLocation.Y, 2), FRotator::ZeroRotator, FVector(32.f, 32.f, 0.02f), PadGrey);
 	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadH1"), 0, FVector(PadLocation.X, PadLocation.Y - 700, 3), FRotator::ZeroRotator, FVector(12.f, 1.5f, 0.02f), Marking);
 	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadH2"), 0, FVector(PadLocation.X, PadLocation.Y + 700, 3), FRotator::ZeroRotator, FVector(12.f, 1.5f, 0.02f), Marking);

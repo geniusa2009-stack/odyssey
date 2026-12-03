@@ -149,7 +149,7 @@ namespace
 				if (OnDone) OnDone(false);
 				return;
 			}
-			Proxy->OnPermissionsGrantedDelegate.BindLambda([this, OnDone](const TArray<FString>& Perms, const TArray<bool>& Granted)
+			Proxy->OnPermissionsGrantedDelegate.AddLambda([this, OnDone](const TArray<FString>& Perms, const TArray<bool>& Granted)
 			{
 				bRequesting = false;
 				bAsked = true;

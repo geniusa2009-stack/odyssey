@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ODYSSEY Google Play release bundles: UE never signs them.
+  UE's own distribution signing needs the keystore password in an ini file and writes it into the
+  generated Gradle files. Instead, the release build type here has no signing config, so
+  bundleRelease produces an UNSIGNED app-release.aab. The release universal-APK step, which would
+  also need the password, is switched off.
+  The upload key signs a copy afterwards with jarsigner, which prompts for the password itself:
+  ODYSSEY_PRODUCTION_RELEASE/build-scripts/sign_upload.sh, documented in
+  Docs/GooglePlay/SIGNING_AND_GOOGLE_SIGNIN.md.
+  Development / debug bundles are unaffected.
+-->
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+	<buildGradleAdditions>
+		<insert>
+android {
+	buildTypes {
+		release {
+			signingConfig null
+		}
+	}
+}
+gradle.taskGraph.whenReady { graph ->
+	graph.allTasks.each { t ->
+		if (t.name == 'ueBuildUniversalAPKSRelease' || t.name == 'ueExtractUniversalAPKRelease') {
+			t.enabled = false
+		}
+	}
+}
+		</insert>
+	</buildGradleAdditions>
+</root>

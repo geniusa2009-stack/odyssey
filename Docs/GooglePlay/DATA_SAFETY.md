@@ -41,11 +41,18 @@ Only what the engine needs to run the game and reach the account service:
 | Permission | Why |
 |---|---|
 | `INTERNET` | Account service |
-| `ACCESS_NETWORK_STATE` | Detect offline mode |
-| `WAKE_LOCK` | Engine default |
-| `VIBRATE` | Haptics; keep only if the haptics setting ships |
+| `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Detect offline mode (engine) |
+| `WAKE_LOCK`, `MODIFY_AUDIO_SETTINGS` | Engine defaults |
+| `VIBRATE` | Haptics (Settings → Vibration) |
+| `CAMERA` | **Optional** camera gesture control. It is requested at runtime only after the player turns it on in Settings and picks the CAMERA MOTION mode. Camera hardware is declared `required="false"`. |
+| `com.android.vending.CHECK_LICENSE`, `com.android.vending.BILLING` | Added by the engine's Google Play packaging. ODYSSEY has no in-app purchases. Remove them (UPL `removePermission`) or justify them before submitting. |
 
-No location, camera, microphone, contacts or storage permissions. Verify the final list with `aapt2 dump permissions` on the release build before submitting.
+These permissions were measured in the 1.0.0-dev3 bundle manifest (`bundletool dump manifest`). Re-check on the release build before submitting.
+
+**Camera in the Data safety form:**
+- Frames are processed on the device only: 160x120 greyscale, a single in-memory buffer.
+- They are never stored, uploaded, shared or used for identity or face recognition.
+- So no data type is "collected" or "shared". Still mention the optional camera use in the privacy policy and in the store description's permissions note.
 
 ## Target audience and content
 - No advertising. No in-app purchases.

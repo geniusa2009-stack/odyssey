@@ -9,7 +9,7 @@
 
 namespace
 {
-	constexpr float G0 = 9.81f;
+	constexpr float RocketG0 = 9.81f;
 	const FLinearColor RWhite(0.9f, 0.91f, 0.93f);
 	const FLinearColor RGraphite(0.04f, 0.045f, 0.055f);
 	const FLinearColor RIon(0.12f, 0.45f, 1.f);
@@ -83,8 +83,8 @@ float AOdysseyRocket::MainThrustN() const
 
 float AOdysseyRocket::FuelBurnPerSecond() const
 {
-	const float MDot = MainThrustN() / (Definition->IspSeconds * G0);           // kg/s
-	const float Rcs = RcsActivity * Definition->RCSThrustN / (220.f * G0);       // RCS propellant
+	const float MDot = MainThrustN() / (Definition->IspSeconds * RocketG0);           // kg/s
+	const float Rcs = RcsActivity * Definition->RCSThrustN / (220.f * RocketG0);       // RCS propellant
 	return (MDot + Rcs) / FMath::Max(1.f, Definition->FuelCapacity);
 }
 
@@ -568,7 +568,7 @@ void AOdysseyRocket::TickLanding(float H, FOdysseyVehicleControls& Out)
 void AOdysseyRocket::PostIntegrate(float H)
 {
 	MaxAltitudeM = FMath::Max(MaxAltitudeM, GetAltitudeM());
-	if (bGrounded && MainThrustN() < TotalMassKg() * G0 * 0.98f)
+	if (bGrounded && MainThrustN() < TotalMassKg() * RocketG0 * 0.98f)
 	{
 		// standing on its legs: settle upright onto the pad
 		const FVector N = GroundNormal;
