@@ -20,6 +20,7 @@ struct FOdysseyTouchButton
 	float Radius = 0.07f;                      // in screen heights
 	bool bPrimary = false;                     // ion-filled (main action)
 	bool bVisible = true;
+	bool bHold = false;                        // held control (throttle, brake): read IsButtonHeld, no OnPressed
 };
 
 DECLARE_DELEGATE_OneParam(FOdysseyTouchPressed, FName /*ButtonId*/);
@@ -40,13 +41,30 @@ public:
 	void SetButtonLabel(FName Id, const FString& Label);
 	void SetStickEnabled(bool bEnabled);
 	void SetLookEnabled(bool bEnabled) { bLook = bEnabled; }
+	// Right-hand floating stick (vehicle attitude) instead of drag-to-look on the right half.
+	void SetRightStickEnabled(bool bEnabled);
+	void SetStickLabels(const FString& Left, const FString& Right) { LeftLabel = Left; RightLabel = Right; }
 	// Optional status chip (top centre) and context prompt (above the action buttons).
 	void SetStatus(const FString& InStatus, const FString& InPrompt) { Status = InStatus; Prompt = InPrompt; }
 
 	// Movement stick, x right / y forward, length 0..1.
 	FVector2D GetMove() const { return Move; }
+	// Right stick, x right / y up, length 0..1.
+	FVector2D GetRightStick() const { return RightStick; }
 	// Look delta accumulated since the last call (x yaw right, y pitch down), in controller input units.
 	FVector2D ConsumeLook();
+	// True while a finger rests on the button (hold buttons and ordinary ones).
+	bool IsButtonHeld(FName Id) const;
+	bool HasButton(FName Id) const;
+	// Layout opacity / scale multipliers (Settings > Controls: touch opacity, layout scale).
+	float LayoutOpacity = 1.f;
+
+	// Test / automation injection (identical code path for the consumers).
+	void InjectMove(const FVector2D& V) { Move = V.GetClampedToMaxSize(1.0); }
+	void InjectRightStick(const FVector2D& V) { RightStick = V.GetClampedToMaxSize(1.0); }
+	void InjectLook(const FVector2D& V) { LookAccum += V; }
+	void InjectHeld(FName Id, bool bHeld);
+	void InjectPress(FName Id) { OnPressed.ExecuteIfBound(Id); }
 
 	FOdysseyTouchPressed OnPressed;
 	FOdysseyTouchTap OnTap;
@@ -73,7 +91,7 @@ protected:
 	virtual FReply NativeOnMouseButtonUp(const FGeometry& Geo, const FPointerEvent& Event) override;
 
 private:
-	enum class EKind : uint8 { Stick, Look, Button, Tap };
+	enum class EKind : uint8 { Stick, Look, Button, Tap, RightStick };
 	struct FFinger
 	{
 		EKind Kind = EKind::Tap;
@@ -99,6 +117,14 @@ private:
 	FVector2f StickCentre = FVector2f::ZeroVector;
 	FVector2f StickKnob = FVector2f::ZeroVector;
 	bool bStickActive = false;
+	FVector2D RightStick = FVector2D::ZeroVector;
+	FVector2f RightCentre = FVector2f::ZeroVector;
+	FVector2f RightKnob = FVector2f::ZeroVector;
+	bool bRightActive = false;
+	bool bRightStick = false;
+	TSet<FName> InjectedHeld;
+	FString LeftLabel = TEXT("MOVE");
+	FString RightLabel;
 	FString Status;
 	FString Prompt;
 	bool bStick = false;

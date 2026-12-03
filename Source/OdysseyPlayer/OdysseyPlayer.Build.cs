@@ -8,7 +8,7 @@ public class OdysseyPlayer : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		CppStandard = CppStandardVersion.Cpp20;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "OdysseyCore", "OdysseyBackend", "OdysseyWorld", "OdysseyInteraction", "OdysseyUI", "OdysseyAccount" });  // OdysseyAccount: avatar spec + settings preset in the public avatar component
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "OdysseyCore", "OdysseyBackend", "OdysseyWorld", "OdysseyInteraction", "OdysseyUI", "OdysseyAccount", "OdysseyGameplay" });  // OdysseyGameplay: the character is an IOdysseyControllable; OdysseyAccount: avatar spec + settings preset in the public avatar component
 		PrivateDependencyModuleNames.AddRange(new string[] { "UMG", "Json", "DeveloperSettings" });  // UMG: OdysseyGameMode creates the HUD widget; Json: Engineering slice automation test reads the map definition
 	}
 }

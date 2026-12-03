@@ -1,4 +1,3 @@
-// UNREAL_EDITOR_VERIFICATION_REQUIRED
 #include "OdysseyGameMode.h"
 
 #include "Blueprint/UserWidget.h"
@@ -29,6 +28,11 @@
 #include "OdysseySettingsSubsystem.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "OdysseySemanticAnchor.h"
+#include "OdysseyGameplayHUD.h"
+#include "OdysseyInputRouter.h"
+#include "OdysseyPlayerCameraManager.h"
+#include "OdysseyPossessionManager.h"
+#include "OdysseySurfaceComplex.h"
 #include "OdysseyWorldSubsystem.h"
 
 AOdysseyGameMode::AOdysseyGameMode()
@@ -40,6 +44,8 @@ AOdysseyGameMode::AOdysseyGameMode()
 void AOdysseyGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	// the outdoor vehicle complex east of the hangar (rover, aircraft, lander, drone, consoles)
+	AOdysseySurfaceComplex::SpawnIfWanted(GetWorld());
 	if (UOdysseyBackendSubsystem* B = UOdysseyBackendSubsystem::Get(this))
 	{
 		B->OnSessionReady.AddDynamic(this, &AOdysseyGameMode::HandleSessionReady);
@@ -98,6 +104,13 @@ void AOdysseyGameMode::PlacePlayerAtBackendLocation()
 	}
 	Pawn->EnableInput(PC);
 	bPlaced = true;
+}
+
+AOdysseyPlayerController::AOdysseyPlayerController()
+{
+	PlayerCameraManagerClass = AOdysseyPlayerCameraManager::StaticClass();
+	Possession = CreateDefaultSubobject<UOdysseyPossessionManager>(TEXT("Possession"));
+	InputRouter = CreateDefaultSubobject<UOdysseyInputRouter>(TEXT("InputRouter"));
 }
 
 void AOdysseyPlayerController::SetupInputComponent()
@@ -160,71 +173,28 @@ void AOdysseyPlayerController::PlayerTick(float DeltaTime)
 
 void AOdysseyPlayerController::TickTouch()
 {
-	AOdysseyPlayerCharacter* C = Cast<AOdysseyPlayerCharacter>(GetPawn());
-	if (!Touch || !C)
+	if (!Touch)
 	{
 		return;
 	}
-	// Player settings (Controls / Accessibility) — cheap to apply every tick, always current.
+	// accessibility settings the router does not own (stick size / opacity, contrast)
 	if (const UOdysseySettingsSubsystem* SS = UOdysseySettingsSubsystem::Get(this))
 	{
 		const FOdysseyPlayerSettings& S = SS->GetSettings();
-		Touch->LookScale = FVector2f(S.LookSensitivityX, S.LookSensitivityY);
-		Touch->bInvertY = S.bInvertY;
 		Touch->StickScale = S.JoystickSize;
 		Touch->StickOpacity = S.JoystickOpacity;
-		Touch->ButtonScale = S.ButtonScale;
 		Touch->bHighContrast = S.bHighContrast;
-		if (C->CameraBoom)
-		{
-			if (BaseArmLength <= 0.f) BaseArmLength = C->CameraBoom->TargetArmLength;
-			C->CameraBoom->TargetArmLength = BaseArmLength * S.CameraDistance;
-		}
 	}
-	const FVector2D Move = Touch->GetMove();
-	if (!Move.IsNearlyZero(0.05))
-	{
-		C->TouchMove(Move);
-	}
-	const FVector2D Look = Touch->ConsumeLook();
-	if (!Look.IsNearlyZero())
-	{
-		C->TouchLook(Look);
-	}
-	const UOdysseyInteractorComponent* I = C->Interactor;
-	const bool bStance = C->bInInteractionStance;
-	Touch->SetButtonVisible(TEXT("use"), bStance || (I && I->GetFocused()));
-	Touch->SetButtonVisible(TEXT("next"), bStance);
-	Touch->SetButtonVisible(TEXT("back"), bStance);
-	Touch->SetStickEnabled(!bStance);
-	// the station has no UMG HUD class assigned; the touch layer carries status + prompt
-	FString Prompt;
-	if (const UOdysseyInteractableComponent* F = I ? I->GetFocused() : nullptr)
-	{
-		Prompt = F->GetPromptState() == EOdysseyPromptState::Offline && UOdysseyBackendSubsystem::IsOfflineDemo()
-			? FString(TEXT("Live station link required — offline simulation")) : F->PromptText.ToString();
-	}
-	Touch->SetStatus(UOdysseyBackendSubsystem::IsOfflineDemo() ? TEXT("EARTH COMMAND  ·  OFFLINE SIMULATION") : TEXT(""), Prompt);
+	// prompts, notices and telemetry are on the gameplay HUD; the touch layer keeps the link banner
+	Touch->SetStatus(UOdysseyBackendSubsystem::IsOfflineDemo() ? TEXT("EARTH COMMAND  ·  OFFLINE SIMULATION") : TEXT(""), FString());
 }
 
 void AOdysseyPlayerController::HandleTouchButton(FName Id)
 {
-	AOdysseyPlayerCharacter* C = Cast<AOdysseyPlayerCharacter>(GetPawn());
+	// everything else (USE, ENTER, JUMP, THR+, GEAR...) is the router's
 	if (Id == TEXT("orbit"))
 	{
 		ReturnToOrbit();
-	}
-	else if (C && Id == TEXT("use"))
-	{
-		C->TouchInteract();
-	}
-	else if (C && Id == TEXT("next"))
-	{
-		C->TouchCycle();
-	}
-	else if (C && Id == TEXT("back"))
-	{
-		C->TouchBack();
 	}
 }
 
@@ -304,23 +274,22 @@ void AOdysseyPlayerController::BeginPlay()
 		Touch = CreateWidget<UOdysseyTouchControls>(this, UOdysseyTouchControls::StaticClass());
 		if (Touch)
 		{
-			auto Make = [](FName Id, const TCHAR* Label, FVector2f Anchor, FVector2f Offset, float R, bool bPrimary)
-			{
-				FOdysseyTouchButton B;
-				B.Id = Id; B.Label = Label; B.Anchor = Anchor; B.Offset = Offset; B.Radius = R; B.bPrimary = bPrimary;
-				return B;
-			};
-			Touch->SetButtons({
-				Make(TEXT("use"), TEXT("USE"), FVector2f(1.f, 1.f), FVector2f(-0.10f, -0.13f), 0.085f, true),
-				Make(TEXT("next"), TEXT("NEXT"), FVector2f(1.f, 1.f), FVector2f(-0.29f, -0.08f), 0.058f, false),
-				Make(TEXT("back"), TEXT("BACK"), FVector2f(1.f, 1.f), FVector2f(-0.27f, -0.25f), 0.058f, false),
-				Make(TEXT("orbit"), TEXT("ORBIT"), FVector2f(1.f, 0.f), FVector2f(-0.06f, 0.07f), 0.05f, false),
-			});
-			Touch->SetStickEnabled(true);
-			Touch->SetLookEnabled(true);
-			Touch->OnPressed.BindUObject(this, &AOdysseyPlayerController::HandleTouchButton);
 			Touch->AddToViewport(20);
+			InputRouter->SetTouchControls(Touch);  // builds the per-context layout, owns OnPressed
+			InputRouter->OnUnhandledTouchButton.BindUObject(this, &AOdysseyPlayerController::HandleTouchButton);
 		}
+	}
+	if (IsLocalController() && TourStep < 0)
+	{
+		GameplayHUD = CreateWidget<UOdysseyGameplayHUD>(this, UOdysseyGameplayHUD::StaticClass());
+		if (GameplayHUD)
+		{
+			GameplayHUD->AddToViewport(10);
+		}
+	}
+	if (TourStep >= 0 && InputRouter)
+	{
+		InputRouter->SetInputEnabled(false);  // the validation tour drives the camera itself
 	}
 	if (UOdysseySaveSubsystem* Saves = UOdysseySaveSubsystem::Get(this); Saves && TourStep < 0)
 	{

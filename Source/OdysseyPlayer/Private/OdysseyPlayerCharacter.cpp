@@ -1,4 +1,3 @@
-// UNREAL_EDITOR_VERIFICATION_REQUIRED
 #include "OdysseyPlayerCharacter.h"
 
 #include "Camera/CameraComponent.h"
@@ -13,6 +12,13 @@
 #include "OdysseyInteractableComponent.h"
 #include "OdysseyInteractorComponent.h"
 #include "OdysseyPowerConsole.h"
+#include "EngineUtils.h"
+#include "OdysseyBackendSubsystem.h"
+#include "OdysseyInteractable.h"
+#include "OdysseySettingsSubsystem.h"
+#include "OdysseyVehicleBase.h"
+
+#define LOCTEXT_NAMESPACE "OdysseyPlayerCharacter"
 
 AOdysseyPlayerCharacter::AOdysseyPlayerCharacter()
 {
@@ -49,6 +55,278 @@ AOdysseyPlayerCharacter::AOdysseyPlayerCharacter()
 
 	Interactor = CreateDefaultSubobject<UOdysseyInteractorComponent>(TEXT("Interactor"));
 	Avatar = CreateDefaultSubobject<UOdysseyAvatarComponent>(TEXT("Avatar"));
+	Movement->JumpZVelocity = 420.f;
+	Movement->AirControl = 0.3f;
+	Movement->GetNavAgentPropertiesRef().bCanJump = true;
+
+	// Camera profiles, same framing as the spring arm above (it stays for non-managed views).
+	FOdysseyCameraProfile Third = FOdysseyCameraProfile::Make(TEXT("char_third"), EOdysseyCameraKind::CharacterThirdPerson, 72.f, 340.f, FVector::ZeroVector);
+	Third.DisplayName = LOCTEXT("CamThird", "THIRD PERSON");
+	Third.SocketOffset = FVector(0.f, 45.f, 55.f);
+	Third.PositionLag = 9.f;
+	Third.PitchMin = -70.f;
+	Third.PitchMax = 60.f;
+	Third.ShakeScale = 0.f;
+	FOdysseyCameraProfile First = FOdysseyCameraProfile::Make(TEXT("char_first"), EOdysseyCameraKind::CharacterFirstPerson, 82.f, 0.f, FVector(8.f, 0.f, 68.f));
+	First.DisplayName = LOCTEXT("CamFirst", "FIRST PERSON");
+	First.PositionLag = 0.f;
+	First.PitchMin = -80.f;
+	First.PitchMax = 80.f;
+	First.bCollision = false;
+	First.ShakeScale = 0.f;
+	FOdysseyCameraProfile Orbit = FOdysseyCameraProfile::Make(TEXT("char_orbit"), EOdysseyCameraKind::CharacterOrbit, 70.f, 520.f, FVector(0.f, 0.f, 40.f));
+	Orbit.DisplayName = LOCTEXT("CamOrbit", "ORBIT");
+	Orbit.PositionLag = 6.f;
+	Orbit.PitchMin = -80.f;
+	Orbit.PitchMax = 70.f;
+	Orbit.ShakeScale = 0.f;
+	CameraProfiles = {Third, First, Orbit};
+}
+
+// --- IOdysseyControllable ------------------------------------------------------------------------
+
+bool AOdysseyPlayerCharacter::CanPossess(const AController* By, FText& OutReason) const
+{
+	if (!IsValid(this) || IsActorBeingDestroyed())
+	{
+		OutReason = LOCTEXT("Gone", "Character unavailable");
+		return false;
+	}
+	return true;
+}
+
+void AOdysseyPlayerCharacter::OnPossessedByPlayer(AController* By)
+{
+	JumpRelease = -1.f;
+	StopJumping();
+	if (Interactor)
+	{
+		Interactor->RescanNow();
+	}
+}
+
+void AOdysseyPlayerCharacter::HandleControlFrame(const FOdysseyControlFrame& Frame, float DeltaSeconds)
+{
+	if (!InputEnabled())
+	{
+		return;  // held by the game mode ("connecting to ODYSSEY") or a cutscene
+	}
+	const bool bRun = Frame.bRun && !bInInteractionStance;
+	if (bRun != bIsRunning)
+	{
+		bIsRunning = bRun;
+		GetCharacterMovement()->MaxWalkSpeed = bRun ? RunSpeed : WalkSpeed;
+	}
+	HandleMove(Frame.Move);
+	HandleLook(Frame.Look);
+}
+
+void AOdysseyPlayerCharacter::HandleMove(const FVector2D& Axis)
+{
+	if (bInInteractionStance || !Controller || Axis.IsNearlyZero(0.01))
+	{
+		return;
+	}
+	const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), (float)Axis.Y);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), (float)Axis.X);
+}
+
+void AOdysseyPlayerCharacter::HandleLook(const FVector2D& Deg)
+{
+	if (!Controller || Deg.IsNearlyZero(1e-4))
+	{
+		return;
+	}
+	// set the control rotation directly (degrees this frame, already scaled by the router): no
+	// dependence on when the PlayerController consumes RotationInput, and the pitch limit is the
+	// active camera profile's
+	FRotator R = Controller->GetControlRotation();
+	R.Yaw = FRotator::NormalizeAxis(R.Yaw + (float)Deg.X);
+	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + (float)Deg.Y, PitchMin, PitchMax);
+	R.Roll = 0.f;
+	Controller->SetControlRotation(R);
+}
+
+bool AOdysseyPlayerCharacter::HandleAction(EOdysseyControlAction Action)
+{
+	if (!InputEnabled() && Action != EOdysseyControlAction::CycleCamera)
+	{
+		return true;  // swallowed: nothing may act while the game mode holds the pawn
+	}
+	switch (Action)
+	{
+	case EOdysseyControlAction::Interact:
+		Interact(FInputActionValue(true));
+		return true;
+	case EOdysseyControlAction::Jump:
+		if (bInInteractionStance) return false;
+		Jump();
+		JumpRelease = 0.25f;
+		return true;
+	case EOdysseyControlAction::Back:
+		if (bInInteractionStance)
+		{
+			Back(FInputActionValue(true));
+			return true;
+		}
+		return false;
+	case EOdysseyControlAction::CycleCamera:
+		if (bInInteractionStance)
+		{
+			Cycle(FInputActionValue(true));  // on a panel, the camera button cycles the panel's controls
+			return true;
+		}
+		return false;
+	case EOdysseyControlAction::EnterExit:
+		if (IOdysseyInteractable* V = Cast<IOdysseyInteractable>(VehicleInReach.Get()))
+		{
+			FText Reason;
+			if (V->CanInteract(this, Reason))
+			{
+				V->BeginInteract(this);
+				return true;  // the possession manager reports a refusal itself
+			}
+		}
+		return false;  // the router tries the nearest boardable vehicle
+	default:
+		return false;
+	}
+}
+
+void AOdysseyPlayerCharacter::HandlePrimaryAction(bool bPressed)
+{
+	if (bPressed)
+	{
+		Interact(FInputActionValue(true));
+	}
+}
+
+FOdysseyControlCapabilities AOdysseyPlayerCharacter::GetControlCapabilities() const
+{
+	FOdysseyControlCapabilities C;
+	C.bMove = true;
+	C.bCanExit = false;
+	return C;
+}
+
+void AOdysseyPlayerCharacter::GetHUDData(FOdysseyHUDData& Out) const
+{
+	Out.Context = EOdysseyControlContext::Character;
+	Out.Title = LOCTEXT("OnFoot", "ON FOOT");
+	const FVector V = GetVelocity();
+	Out.SpeedMs = V.Size2D() / 100.0;
+	Out.VerticalSpeedMs = V.Z / 100.0;
+	Out.HorizontalSpeedMs = Out.SpeedMs;
+	Out.HeadingDeg = FRotator::ClampAxis(GetActorRotation().Yaw);
+	Out.Authority = EOdysseyControlAuthority::Manual;
+	Out.Power = EOdysseyPowerState::Active;
+	Out.Contact = bIsInAir ? EOdysseyContactState::Airborne : EOdysseyContactState::Grounded;
+	Out.Fuel = 1.f;
+	if (const AOdysseyPowerConsole* Console = ActiveConsole(); Console && Console->IsPanelActive())
+	{
+		Out.Lines.Add(TEXT("PANEL ENGAGED"));
+		if (Console->Controls.IsValidIndex(SelectedControl))
+		{
+			Out.Lines.Add(FString::Printf(TEXT("CONTROL %d/%d  %s"), SelectedControl + 1, Console->Controls.Num(), *Console->Controls[SelectedControl].Label.ToString()));
+		}
+	}
+	if (VehicleInReach.IsValid())
+	{
+		Out.Lines.Add(TEXT("VEHICLE IN REACH"));
+	}
+	if (Interactor)
+	{
+		if (const UOdysseyInteractableComponent* F = Interactor->GetFocused())
+		{
+			Out.Prompt = F->GetPromptState() == EOdysseyPromptState::Offline && UOdysseyBackendSubsystem::IsOfflineDemo()
+				? FString(TEXT("Live station link required — offline simulation")) : F->PromptText.ToString();
+		}
+		else if (const IOdysseyInteractable* L = Interactor->GetFocusedLocalInterface())
+		{
+			Out.Prompt = L->GetInteractionPrompt(this).ToString();
+		}
+	}
+	if (Out.Prompt.IsEmpty() && VehicleInReach.IsValid())
+	{
+		if (const IOdysseyInteractable* L = Cast<IOdysseyInteractable>(VehicleInReach.Get()))
+		{
+			Out.Prompt = L->GetInteractionPrompt(this).ToString();
+		}
+	}
+}
+
+void AOdysseyPlayerCharacter::OnCameraProfileChanged(const FOdysseyCameraProfile& Profile)
+{
+	PitchMin = Profile.PitchMin;
+	PitchMax = Profile.PitchMax;
+	bFirstPersonView = Profile.Kind == EOdysseyCameraKind::CharacterFirstPerson;
+	bUseControllerRotationYaw = bFirstPersonView;  // first person: the body turns with the view
+	GetCharacterMovement()->bOrientRotationToMovement = !bFirstPersonView;
+	if (Controller)
+	{
+		FRotator R = Controller->GetControlRotation();
+		R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch), PitchMin, PitchMax);
+		Controller->SetControlRotation(R);
+	}
+	ApplyFirstPersonVisibility();
+}
+
+void AOdysseyPlayerCharacter::ApplyFirstPersonVisibility()
+{
+	// the body is hidden from its own player's first-person view only (other views still see it)
+	TInlineComponentArray<UPrimitiveComponent*> Prims(this);
+	for (UPrimitiveComponent* P : Prims)
+	{
+		if (P && P != GetCapsuleComponent() && P->bOwnerNoSee != bFirstPersonView)
+		{
+			P->SetOwnerNoSee(bFirstPersonView);
+		}
+	}
+}
+
+void AOdysseyPlayerCharacter::RefreshSettings()
+{
+	if (const UOdysseySettingsSubsystem* SS = UOdysseySettingsSubsystem::Get(this))
+	{
+		const float D = FMath::Clamp(SS->GetSettings().CameraDistance, 0.5f, 1.6f);
+		for (FOdysseyCameraProfile& P : CameraProfiles)
+		{
+			if (P.Kind == EOdysseyCameraKind::CharacterThirdPerson) P.ArmLength = BaseThirdArm * D;
+			else if (P.Kind == EOdysseyCameraKind::CharacterOrbit) P.ArmLength = BaseOrbitArm * D;
+		}
+	}
+}
+
+void AOdysseyPlayerCharacter::ScanVehicleInReach()
+{
+	AActor* Best = nullptr;
+	double BestD = TNumericLimits<double>::Max();
+	if (!IsHidden() && IsPlayerControlled())
+	{
+		// the focused vehicle first (what the player looks at), else the nearest within its range
+		if (Interactor)
+		{
+			if (AOdysseyVehicleBase* F = Cast<AOdysseyVehicleBase>(Interactor->GetFocusedLocal()); F && F->bHasSeat && !F->IsOccupied())
+			{
+				Best = F;
+			}
+		}
+		if (!Best)
+		{
+			for (TActorIterator<AOdysseyVehicleBase> It(GetWorld()); It; ++It)
+			{
+				if (!It->bHasSeat || It->IsOccupied()) continue;
+				const double D = FVector::Dist(It->GetInteractionLocation(), GetActorLocation());
+				if (D <= It->GetInteractionRange() && D < BestD)
+				{
+					BestD = D;
+					Best = *It;
+				}
+			}
+		}
+	}
+	VehicleInReach = Best;
 }
 
 void AOdysseyPlayerCharacter::PawnClientRestart()
@@ -91,6 +369,30 @@ void AOdysseyPlayerCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const AOdysseyPowerConsole* Console = ActiveConsole();
 	bInInteractionStance = Console && Console->IsPanelActive();
+
+	const UCharacterMovementComponent* M = GetCharacterMovement();
+	GroundSpeed = GetVelocity().Size2D();
+	bIsInAir = M && M->IsFalling();
+	AimPitch = Controller ? FRotator::NormalizeAxis(Controller->GetControlRotation().Pitch) : 0.f;
+	if (JumpRelease >= 0.f)
+	{
+		JumpRelease -= DeltaSeconds;
+		if (JumpRelease < 0.f)
+		{
+			StopJumping();
+		}
+	}
+	SlowAccum += DeltaSeconds;
+	if (SlowAccum >= 0.25f)
+	{
+		SlowAccum = 0.f;
+		ScanVehicleInReach();
+		RefreshSettings();
+		if (bFirstPersonView)
+		{
+			ApplyFirstPersonVisibility();  // the avatar may attach new parts after loading
+		}
+	}
 }
 
 AOdysseyPowerConsole* AOdysseyPlayerCharacter::ActiveConsole() const
@@ -174,3 +476,5 @@ void AOdysseyPlayerCharacter::PlaceAt(const FTransform& Anchor)
 		Controller->SetControlRotation(FRotator(-10.f, Anchor.Rotator().Yaw, 0.f));
 	}
 }
+
+#undef LOCTEXT_NAMESPACE

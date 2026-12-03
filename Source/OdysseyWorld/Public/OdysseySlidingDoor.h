@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "OdysseyInteractable.h"
 
 #include "OdysseySlidingDoor.generated.h"
 
@@ -25,7 +26,7 @@ enum class EOdysseyDoorState : uint8
 };
 
 UCLASS()
-class ODYSSEYWORLD_API AOdysseySlidingDoor : public AActor
+class ODYSSEYWORLD_API AOdysseySlidingDoor : public AActor, public IOdysseyInteractable
 {
 	GENERATED_BODY()
 
@@ -51,6 +52,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Odyssey|Door") void ForceOpen(bool bInForce) { bForceOpen = bInForce; }
 	UFUNCTION(BlueprintPure, Category = "Odyssey|Door") EOdysseyDoorState GetDoorState() const { return State; }
 	UFUNCTION(BlueprintPure, Category = "Odyssey|Door") float GetOpenAlpha() const { return Alpha; }
+
+	// IOdysseyInteractable: the door opens on its own for anyone in front of it; using it holds it open
+	// (or releases the hold). Locked doors explain why (AccessLabel).
+	virtual bool CanInteract(const AActor* Instigator, FText& OutReason) const override;
+	virtual FText GetInteractionName() const override;
+	virtual EOdysseyInteractionType GetInteractionType() const override { return EOdysseyInteractionType::Door; }
+	virtual bool BeginInteract(AActor* Instigator) override;
+	virtual EOdysseyInteractionState GetInteractionState() const override;
+	virtual float GetInteractionRange() const override { return 280.f; }
+	UFUNCTION(BlueprintPure, Category = "Odyssey|Door") bool IsHeldOpen() const { return bForceOpen; }
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;

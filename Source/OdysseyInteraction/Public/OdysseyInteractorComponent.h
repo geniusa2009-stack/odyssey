@@ -10,6 +10,7 @@
 #include "OdysseyInteractorComponent.generated.h"
 
 class UOdysseyInteractableComponent;
+class IOdysseyInteractable;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOdysseyFocusTargetSignature, UOdysseyInteractableComponent*, Focused);
 
@@ -37,6 +38,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Odyssey|Interaction")
 	UOdysseyInteractableComponent* GetFocused() const { return Focused.Get(); }
 
+	// The focused local interactable (door, console, vehicle seat...; IOdysseyInteractable) when it
+	// scores better than any backend-bound component. Only one of the two is focused at a time.
+	UFUNCTION(BlueprintPure, Category = "Odyssey|Interaction")
+	AActor* GetFocusedLocal() const { return FocusedLocal.Get(); }
+	IOdysseyInteractable* GetFocusedLocalInterface() const;
+	// Prompt for whatever is focused ("Open door", "Enter rover", or the refusal reason). Empty = nothing.
+	FText GetFocusedPrompt() const;
+	// Force a scan now (tests, right after teleports / possession changes).
+	void RescanNow();
+	int32 GetLocalInteractions() const { return LocalInteractions; }
+
 	// For the debug overlay: current semantic target.
 	UFUNCTION(BlueprintPure, Category = "Odyssey|Interaction")
 	FName GetFocusedSemanticId() const;
@@ -48,7 +60,9 @@ protected:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
-	UOdysseyInteractableComponent* FindBest() const;
+	void FindBest(UOdysseyInteractableComponent*& OutComponent, AActor*& OutLocal) const;
 	TWeakObjectPtr<UOdysseyInteractableComponent> Focused;
+	TWeakObjectPtr<AActor> FocusedLocal;
+	int32 LocalInteractions = 0;
 	float SinceScan = 0.f;
 };

@@ -45,6 +45,24 @@ struct ODYSSEYACCOUNT_API FOdysseyPlayerSettings
 	UPROPERTY(BlueprintReadWrite, Category = "Controls") float JoystickOpacity = 1.f;    // 0.3..1
 	UPROPERTY(BlueprintReadWrite, Category = "Controls") float ButtonScale = 1.f;        // 0.8..1.4
 	UPROPERTY(BlueprintReadWrite, Category = "Controls") float CameraDistance = 1.f;     // 0.7..1.3
+	// Universal controls (OdysseyGameplay input router / camera / vehicles)
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") int32 InputMode = 0;             // EOdysseyInputMode: 0 Auto, 1 Touch, 2 Gyro, 3 Touch+Gyro, 4 Camera Motion, 5 Auto-Assist
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") float CameraSensitivity = 1.f;   // 0.25..3
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") float VehicleSensitivity = 1.f;  // 0.25..2
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") float GyroSensitivity = 1.f;     // 0.25..3
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") float DeadZone = 0.12f;          // 0..0.4
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") bool bInvertX = false;
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") float MotionSmoothing = 0.5f;    // 0..1 (gyro / camera motion)
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") float CameraSmoothing = 1.f;     // 0.25..2 (camera lag)
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") bool bAutoLevel = true;          // aircraft wing leveller
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") bool bSteeringAssist = true;     // rover
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") bool bFlightAssist = true;       // aircraft envelope / stall protection
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") bool bStabilization = true;      // rocket attitude hold / drone hover hold
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") float TouchLayoutScale = 1.f;    // 0.8..1.4
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") float TouchOpacity = 1.f;        // 0.3..1
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") bool bCameraMotionControl = false; // opt-in; asks for the camera permission
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") bool bGyroControl = false;
+	UPROPERTY(BlueprintReadWrite, Category = "Controls") bool bVibration = true;
 
 	// Audio
 	UPROPERTY(BlueprintReadWrite, Category = "Audio") float MasterVolume = 1.f;

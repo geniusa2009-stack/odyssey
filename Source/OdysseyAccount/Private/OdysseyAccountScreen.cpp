@@ -637,6 +637,27 @@ TSharedRef<SWidget> UOdysseyAccountScreen::BuildSettingsTab(int32 Tab)
 		Add(LOCTEXT("COpacity", "Joystick opacity"), Slider(0.3f, 1.f, [Get]() { return Get().JoystickOpacity; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.JoystickOpacity = V; }); }, Pct));
 		Add(LOCTEXT("CButtons", "Action button size"), Slider(0.8f, 1.4f, [Get]() { return Get().ButtonScale; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.ButtonScale = V; }); }, X));
 		Add(LOCTEXT("CCam", "Camera distance"), Slider(0.7f, 1.3f, [Get]() { return Get().CameraDistance; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.CameraDistance = V; }); }, X));
+		// universal controls (characters and vehicles)
+		const TArray<FText> Modes = {LOCTEXT("MAuto", "AUTO"), LOCTEXT("MTouch", "TOUCH"), LOCTEXT("MGyro", "GYROSCOPE"), LOCTEXT("MTouchGyro", "TOUCH + GYRO"),
+			LOCTEXT("MCam", "CAMERA MOTION"), LOCTEXT("MAssist", "AUTO-ASSIST")};
+		Add(LOCTEXT("CMode", "Control mode"), Choice(Modes, [Get]() { return Get().InputMode; }, [this](int32 I) { ApplySettings([I](FOdysseyPlayerSettings& S) { S.InputMode = I; }); }));
+		Add(LOCTEXT("CCamSens", "Camera sensitivity"), Slider(0.25f, 3.f, [Get]() { return Get().CameraSensitivity; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.CameraSensitivity = V; }); }, X));
+		Add(LOCTEXT("CVehSens", "Vehicle sensitivity"), Slider(0.25f, 2.f, [Get]() { return Get().VehicleSensitivity; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.VehicleSensitivity = V; }); }, X));
+		Add(LOCTEXT("CDead", "Stick dead zone"), Slider(0.f, 0.4f, [Get]() { return Get().DeadZone; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.DeadZone = V; }); }, Pct));
+		Add(LOCTEXT("CInvertX", "Invert horizontal look"), Toggle([Get]() { return Get().bInvertX; }, [this](bool B) { ApplySettings([B](FOdysseyPlayerSettings& S) { S.bInvertX = B; }); }));
+		Add(LOCTEXT("CCamSmooth", "Camera smoothing"), Slider(0.25f, 2.f, [Get]() { return Get().CameraSmoothing; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.CameraSmoothing = V; }); }, X));
+		Add(LOCTEXT("CGyro", "Gyroscope control"), Toggle([Get]() { return Get().bGyroControl; }, [this](bool B) { ApplySettings([B](FOdysseyPlayerSettings& S) { S.bGyroControl = B; }); }));
+		Add(LOCTEXT("CGyroSens", "Gyroscope sensitivity"), Slider(0.25f, 3.f, [Get]() { return Get().GyroSensitivity; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.GyroSensitivity = V; }); }, X));
+		Add(LOCTEXT("CMotionSmooth", "Motion smoothing (gyro / camera)"), Slider(0.f, 1.f, [Get]() { return Get().MotionSmoothing; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.MotionSmoothing = V; }); }, Pct));
+		Add(LOCTEXT("CCamMotion", "Camera gesture control"), Toggle([Get]() { return Get().bCameraMotionControl; }, [this](bool B) { ApplySettings([B](FOdysseyPlayerSettings& S) { S.bCameraMotionControl = B; }); }));
+		Box->AddSlot().AutoHeight().Padding(0, 4, 0, 8)[Body(LOCTEXT("CamPrivacy", "Camera gesture control is off by default. When you turn it on and pick CAMERA MOTION, ODYSSEY asks for camera permission once. Frames are reduced to a tiny greyscale image on this device, used only to estimate how the view moves, and never recorded, stored, uploaded or used to recognise anyone. Turn it off here at any time; the camera stops immediately."), Muted, 13)];
+		Add(LOCTEXT("CStab", "Stabilization (rocket / drone)"), Toggle([Get]() { return Get().bStabilization; }, [this](bool B) { ApplySettings([B](FOdysseyPlayerSettings& S) { S.bStabilization = B; }); }));
+		Add(LOCTEXT("CFlight", "Flight assist (aircraft)"), Toggle([Get]() { return Get().bFlightAssist; }, [this](bool B) { ApplySettings([B](FOdysseyPlayerSettings& S) { S.bFlightAssist = B; }); }));
+		Add(LOCTEXT("CLevel", "Auto-level wings"), Toggle([Get]() { return Get().bAutoLevel; }, [this](bool B) { ApplySettings([B](FOdysseyPlayerSettings& S) { S.bAutoLevel = B; }); }));
+		Add(LOCTEXT("CSteer", "Steering assist (rover)"), Toggle([Get]() { return Get().bSteeringAssist; }, [this](bool B) { ApplySettings([B](FOdysseyPlayerSettings& S) { S.bSteeringAssist = B; }); }));
+		Add(LOCTEXT("CTouchScale", "Touch layout size"), Slider(0.8f, 1.4f, [Get]() { return Get().TouchLayoutScale; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.TouchLayoutScale = V; }); }, X));
+		Add(LOCTEXT("CTouchOpacity", "Touch controls opacity"), Slider(0.3f, 1.f, [Get]() { return Get().TouchOpacity; }, [this](float V) { ApplySettings([V](FOdysseyPlayerSettings& S) { S.TouchOpacity = V; }); }, Pct));
+		Add(LOCTEXT("CVibe", "Vibration"), Toggle([Get]() { return Get().bVibration; }, [this](bool B) { ApplySettings([B](FOdysseyPlayerSettings& S) { S.bVibration = B; }); }));
 	}
 	else if (Tab == 2)  // audio
 	{

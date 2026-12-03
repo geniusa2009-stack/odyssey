@@ -136,3 +136,41 @@ void AOdysseySlidingDoor::ApplyStatus()
 		}
 	}
 }
+
+#define LOCTEXT_NAMESPACE "OdysseySlidingDoor"
+
+bool AOdysseySlidingDoor::CanInteract(const AActor* Instigator, FText& OutReason) const
+{
+	if (bLocked)
+	{
+		OutReason = AccessLabel.IsEmpty() ? LOCTEXT("Locked", "Door locked") : FText::Format(LOCTEXT("LockedBy", "Door locked — {0}"), AccessLabel);
+		return false;
+	}
+	return true;
+}
+
+FText AOdysseySlidingDoor::GetInteractionName() const
+{
+	return LOCTEXT("Door", "door");
+}
+
+bool AOdysseySlidingDoor::BeginInteract(AActor* Instigator)
+{
+	FText Reason;
+	if (!CanInteract(Instigator, Reason))
+	{
+		return false;
+	}
+	bForceOpen = !bForceOpen;
+	UE_LOG(LogTemp, Log, TEXT("door %s: %s"), *GetName(), bForceOpen ? TEXT("held open") : TEXT("hold released"));
+	return true;
+}
+
+EOdysseyInteractionState AOdysseySlidingDoor::GetInteractionState() const
+{
+	if (bLocked) return EOdysseyInteractionState::Locked;
+	if (State == EOdysseyDoorState::Opening || State == EOdysseyDoorState::Closing) return bForceOpen ? EOdysseyInteractionState::Active : EOdysseyInteractionState::Busy;
+	return bForceOpen ? EOdysseyInteractionState::Active : EOdysseyInteractionState::Ready;
+}
+
+#undef LOCTEXT_NAMESPACE

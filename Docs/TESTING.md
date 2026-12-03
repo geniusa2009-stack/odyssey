@@ -84,6 +84,14 @@ UnrealEditor-Cmd <path>/Odyssey.uproject -ExecCmds="Automation RunTests Odyssey;
   identically under UE's toolchain, allocator and macros).
 * `Odyssey.Semantic.RegistryImport` — imports the registry JSON through Unreal's DataTable importer
   into `FOdysseySemanticIdRow`, round-trips it into the core registry, checks the real bootstrap.
+* `Odyssey.Gameplay.Unit` — input router pieces: dead zone, gyro, camera motion with fake permission
+  and camera, motion estimator, bindings. No map needed.
+* `Odyssey.Gameplay.Robustness`, `Odyssey.Gameplay.LanderLanding`, `Odyssey.Gameplay.Flow`: possession
+  failures and fallbacks, lander landing assist, and the 33-step end-to-end run.
+  * Run them on `/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice -game` with
+    `-ini:Game:[/Script/OdysseyBackend.OdysseyBackendSettings]:bOfflineDemo=True`.
+  * The Flow run takes about 10 minutes of game time at `-benchmark -fps=60`.
+  * See `Docs/GAMEPLAY_CONTROLS.md`.
 
 ## Development fault controls (in game, non-Shipping)
 

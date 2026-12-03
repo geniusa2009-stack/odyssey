@@ -73,6 +73,41 @@ void UOdysseyTouchControls::SetStickEnabled(bool bEnabled)
 	}
 }
 
+void UOdysseyTouchControls::SetRightStickEnabled(bool bEnabled)
+{
+	bRightStick = bEnabled;
+	if (!bEnabled)
+	{
+		bRightActive = false;
+		RightStick = FVector2D::ZeroVector;
+	}
+}
+
+bool UOdysseyTouchControls::IsButtonHeld(FName Id) const
+{
+	if (InjectedHeld.Contains(Id))
+	{
+		return true;
+	}
+	for (const TPair<uint32, FFinger>& F : Fingers)
+	{
+		if (F.Value.Kind == EKind::Button && F.Value.Button == Id) return true;
+	}
+	return false;
+}
+
+bool UOdysseyTouchControls::HasButton(FName Id) const
+{
+	for (const FOdysseyTouchButton& B : Buttons) if (B.Id == Id && B.bVisible) return true;
+	return false;
+}
+
+void UOdysseyTouchControls::InjectHeld(FName Id, bool bHeld)
+{
+	if (bHeld) InjectedHeld.Add(Id);
+	else InjectedHeld.Remove(Id);
+}
+
 FVector2D UOdysseyTouchControls::ConsumeLook()
 {
 	const FVector2D Out = LookAccum;
@@ -134,6 +169,13 @@ FReply UOdysseyTouchControls::Begin(uint32 Pointer, const FGeometry& Geo, const 
 		StickCentre = P;
 		StickKnob = P;
 	}
+	else if (bRightStick && P.X >= Size.X * 0.42f && P.Y > Size.Y * 0.3f && !bRightActive)
+	{
+		F.Kind = EKind::RightStick;
+		bRightActive = true;
+		RightCentre = P;
+		RightKnob = P;
+	}
 	else if (bLook && P.X >= Size.X * 0.42f)
 	{
 		F.Kind = EKind::Look;
@@ -158,6 +200,14 @@ FReply UOdysseyTouchControls::Update(uint32 Pointer, const FGeometry& Geo, const
 		if (D.Size() > R) D = D.GetSafeNormal() * R;
 		StickKnob = StickCentre + D;
 		Move = FVector2D(D.X / R, -D.Y / R);
+	}
+	else if (F->Kind == EKind::RightStick)
+	{
+		const float R = S * 0.11f * StickScale;
+		FVector2f D = P - RightCentre;
+		if (D.Size() > R) D = D.GetSafeNormal() * R;
+		RightKnob = RightCentre + D;
+		RightStick = FVector2D(D.X / R, -D.Y / R);
 	}
 	else if (F->Kind == EKind::Look)
 	{
@@ -185,8 +235,12 @@ FReply UOdysseyTouchControls::End(uint32 Pointer, const FGeometry& Geo, const FP
 		bStickActive = false;
 		Move = FVector2D::ZeroVector;
 		break;
+	case EKind::RightStick:
+		bRightActive = false;
+		RightStick = FVector2D::ZeroVector;
+		break;
 	case EKind::Button:
-		if (const FOdysseyTouchButton* B = HitButton(P, Size); B && B->Id == F.Button)
+		if (const FOdysseyTouchButton* B = HitButton(P, Size); B && B->Id == F.Button && !B->bHold)
 		{
 			OnPressed.ExecuteIfBound(F.Button);
 		}
@@ -228,7 +282,7 @@ int32 UOdysseyTouchControls::NativePaint(const FPaintArgs& Args, const FGeometry
 	Layout(Size, Min, Max, S);
 
 	// movement stick: faint resting hint, full base + knob while held
-	const float Op = StickOpacity;
+	const float Op = StickOpacity * LayoutOpacity;
 	const float Hc = bHighContrast ? 1.6f : 1.f;  // high contrast: stronger fills and outlines
 	if (bStick)
 	{
@@ -243,11 +297,25 @@ int32 UOdysseyTouchControls::NativePaint(const FPaintArgs& Args, const FGeometry
 			const FVector2f Rest(Min.X + R * 1.25f, Max.Y - R * 1.25f);
 			Disc(Out, LayerId, G, Rest, R, A(GraphiteC, FMath::Min(1.f, 0.18f * Hc) * Op), A(WhiteC, FMath::Min(1.f, 0.28f * Hc) * Op), 1.f * Hc);
 			Disc(Out, LayerId + 1, G, Rest, R * 0.42f, A(WhiteC, 0.12f * Op), A(WhiteC, FMath::Min(1.f, 0.35f * Hc) * Op), 1.f * Hc);
-			CentredText(Out, LayerId + 2, G, Rest + FVector2f(0.f, R * 1.25f), TEXT("MOVE"),
+			CentredText(Out, LayerId + 2, G, Rest + FVector2f(0.f, R * 1.25f), LeftLabel,
 				FCoreStyle::GetDefaultFontStyle("Bold", FMath::Max(9.f, S * 0.017f)), A(WhiteC, 0.55f));
 		}
 	}
-	if (bLook)
+	if (bRightStick)
+	{
+		const float R = S * 0.11f * StickScale;
+		const FVector2f Rest(Size.X * 0.62f, Max.Y - R * 1.25f);
+		const FVector2f C = bRightActive ? RightCentre : Rest;
+		const FVector2f K = bRightActive ? RightKnob : Rest;
+		Disc(Out, LayerId, G, C, R, A(GraphiteC, FMath::Min(1.f, (bRightActive ? 0.35f : 0.18f) * Hc) * Op), A(WhiteC, FMath::Min(1.f, 0.4f * Hc) * Op), 1.2f * Hc);
+		Disc(Out, LayerId + 1, G, K, R * 0.42f, A(IonC, (bRightActive ? 0.55f : 0.2f) * Op), A(WhiteC, 0.7f * Op), 1.2f * Hc);
+		if (!RightLabel.IsEmpty())
+		{
+			CentredText(Out, LayerId + 2, G, Rest + FVector2f(0.f, R * 1.25f), RightLabel,
+				FCoreStyle::GetDefaultFontStyle("Bold", FMath::Max(9.f, S * 0.017f)), A(WhiteC, 0.55f));
+		}
+	}
+	else if (bLook)
 	{
 		CentredText(Out, LayerId, G, FVector2f(Size.X * 0.71f, Max.Y - S * 0.015f), TEXT("DRAG TO LOOK"),
 			FCoreStyle::GetDefaultFontStyle("Bold", FMath::Max(9.f, S * 0.015f)), A(WhiteC, 0.32f));
@@ -269,7 +337,7 @@ int32 UOdysseyTouchControls::NativePaint(const FPaintArgs& Args, const FGeometry
 			FCoreStyle::GetDefaultFontStyle("Bold", FMath::Max(10.f, S * 0.026f)), WhiteC);
 	}
 
-	TSet<FName> Held;
+	TSet<FName> Held = InjectedHeld;
 	for (const TPair<uint32, FFinger>& F : Fingers)
 	{
 		if (F.Value.Kind == EKind::Button) Held.Add(F.Value.Button);
@@ -280,7 +348,8 @@ int32 UOdysseyTouchControls::NativePaint(const FPaintArgs& Args, const FGeometry
 		const FVector2f C = ButtonCentre(B, Min, Max, S);
 		const float R = B.Radius * ButtonScale * S;
 		const bool bDown = Held.Contains(B.Id);
-		const FLinearColor Fill = B.bPrimary ? A(IonC, bDown ? 0.95f : (bHighContrast ? 0.95f : 0.7f)) : A(GraphiteC, bDown ? 0.85f : (bHighContrast ? 0.9f : 0.55f));
+		const float Lo = bHighContrast ? 1.f : LayoutOpacity;
+		const FLinearColor Fill = B.bPrimary ? A(IonC, (bDown ? 0.95f : (bHighContrast ? 0.95f : 0.7f)) * Lo) : A(GraphiteC, (bDown ? 0.85f : (bHighContrast ? 0.9f : 0.55f)) * Lo);
 		const FLinearColor Edge = B.bPrimary ? A(WhiteC, 0.95f) : A(bDown ? IonC : WhiteC, bHighContrast ? 1.f : 0.7f);
 		Disc(Out, LayerId + 3, G, C, R * (bDown ? 0.94f : 1.f), Fill, Edge, bHighContrast ? 2.5f : 1.5f);
 		const float FontSize = FMath::Max(9.f, S * ButtonScale * (B.Label.Len() > 7 ? 0.0165f : 0.021f));

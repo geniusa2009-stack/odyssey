@@ -1,0 +1,214 @@
+#include "OdysseySurfaceComplex.h"
+
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Misc/PackageName.h"
+#include "OdysseyAircraft.h"
+#include "OdysseyControlConsole.h"
+#include "OdysseyDrone.h"
+#include "OdysseyRocket.h"
+#include "OdysseyRover.h"
+#include "OdysseyShapeKit.h"
+#include "OdysseyVehicleDefinition.h"
+
+#define LOCTEXT_NAMESPACE "OdysseySurface"
+
+namespace
+{
+	const FLinearColor Regolith(0.20f, 0.19f, 0.18f);
+	const FLinearColor Concrete(0.42f, 0.42f, 0.41f);
+	const FLinearColor Asphalt(0.08f, 0.085f, 0.09f);
+	const FLinearColor PadGrey(0.30f, 0.30f, 0.31f);
+	const FLinearColor Marking(0.95f, 0.95f, 0.92f);
+	const FLinearColor Amber(1.f, 0.62f, 0.1f);
+	const FLinearColor Ion(0.29f, 0.72f, 1.f);
+}
+
+AOdysseySurfaceComplex::AOdysseySurfaceComplex()
+{
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent->SetMobility(EComponentMobility::Static);
+}
+
+AOdysseySurfaceComplex* AOdysseySurfaceComplex::SpawnIfWanted(UWorld* World)
+{
+	const UOdysseyGameplaySettings* S = UOdysseyGameplaySettings::Get();
+	if (!World || !S->bSpawnSurfaceComplex)
+	{
+		return nullptr;
+	}
+	FString Map = FPackageName::GetShortName(World->GetOutermost()->GetName());
+	Map.RemoveFromStart(World->StreamingLevelsPrefix);
+	if (!S->SurfaceComplexMaps.Contains(Map))
+	{
+		return nullptr;
+	}
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		if (It->IsA<AOdysseySurfaceComplex>() || It->IsA<AOdysseyVehicleBase>())
+		{
+			UE_LOG(LogOdysseyGameplay, Log, TEXT("surface complex: %s already present in %s — not spawning"), *It->GetName(), *Map);
+			return nullptr;  // placed in the level by a designer
+		}
+	}
+	FActorSpawnParameters P;
+	P.Name = TEXT("SurfaceComplex");
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AOdysseySurfaceComplex* C = World->SpawnActor<AOdysseySurfaceComplex>(FVector::ZeroVector, FRotator::ZeroRotator, P);
+	if (C)
+	{
+		C->Build();
+	}
+	return C;
+}
+
+void AOdysseySurfaceComplex::Slab(FName Name, const FVector& Centre, const FVector& SizeCm, const FLinearColor& Color)
+{
+	OdysseyShapeKit::Add(this, RootComponent, Name, 0, Centre, FRotator::ZeroRotator, SizeCm / 100.f, Color, true);
+}
+
+void AOdysseySurfaceComplex::Build()
+{
+	if (bBuilt)
+	{
+		return;
+	}
+	bBuilt = true;
+	UWorld* W = GetWorld();
+	const UOdysseyGameplaySettings* S = UOdysseyGameplaySettings::Get();
+	const FVector G = S->GateLocation;
+	const double RunwayLen = FMath::Max(400.0, (double)S->RunwayLengthM) * 100.0;
+
+	// --- ground: regolith plain east of the hangar (top 25 cm below the station floors) -------------
+	Slab(TEXT("Ground"), FVector(G.X + 195000.0, 0, -75), FVector(410000, 400000, 100), Regolith);  // 4.1 x 4 km, from 100 m behind the gate (under the station floor): room for aircraft circuits
+	// --- apron, taxiway to the pad, runway (tops at z = 0, flush with the hangar floor) -------------
+	Slab(TEXT("Apron"), FVector(G.X + 6000.0, 0, -12.5), FVector(12000, 12000, 25), Concrete);
+	RunwayStart = FVector(G.X + 12000.0, 0, 0);
+	RunwayEnd = RunwayStart + FVector(RunwayLen, 0, 0);
+	Slab(TEXT("Runway"), FVector(RunwayStart.X + RunwayLen * 0.5, 0, -12.5), FVector(RunwayLen, 3000, 25), Asphalt);
+	PadLocation = FVector(G.X + 8000.0, 15000, 0);
+	Slab(TEXT("PadRoad"), FVector(G.X + 8000.0, 9500, -12.5), FVector(1600, 7000, 25), Concrete);
+	Slab(TEXT("Pad"), FVector(PadLocation.X, PadLocation.Y, -12.5), FVector(5000, 5000, 25), PadGrey);
+
+	// markings (visual only): runway centreline, thresholds, pad ring, apron lead-in line
+	for (double X = RunwayStart.X + 3000.0; X < RunwayEnd.X - 3000.0; X += 6000.0)
+	{
+		OdysseyShapeKit::Add(this, RootComponent, *FString::Printf(TEXT("CL_%d"), (int32)(X / 100)), 0, FVector(X, 0, 1), FRotator::ZeroRotator, FVector(30.f, 0.9f, 0.02f), Marking);
+	}
+	for (int32 i = -5; i <= 5; ++i)
+	{
+		if (i == 0) continue;
+		OdysseyShapeKit::Add(this, RootComponent, *FString::Printf(TEXT("ThrA%d"), i + 5), 0, FVector(RunwayStart.X + 1200, i * 250.0, 1), FRotator::ZeroRotator, FVector(15.f, 1.2f, 0.02f), Marking);
+		OdysseyShapeKit::Add(this, RootComponent, *FString::Printf(TEXT("ThrB%d"), i + 5), 0, FVector(RunwayEnd.X - 1200, i * 250.0, 1), FRotator::ZeroRotator, FVector(15.f, 1.2f, 0.02f), Marking);
+	}
+	for (double X = RunwayStart.X; X <= RunwayEnd.X; X += 10000.0)
+	{
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			OdysseyShapeKit::Add(this, RootComponent, *FString::Printf(TEXT("Edge_%d_%d"), (int32)(X / 100), Side + 1), 2, FVector(X, Side * 1550.0, 15), FRotator::ZeroRotator, FVector(0.25f), Amber, false, 6.f);
+		}
+	}
+	OdysseyShapeKit::Add(this, RootComponent, TEXT("LeadIn"), 0, FVector(G.X + 9000.0, 0, 1), FRotator::ZeroRotator, FVector(60.f, 0.3f, 0.02f), Amber, false, 1.f);
+	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadRing"), 1, FVector(PadLocation.X, PadLocation.Y, 1), FRotator::ZeroRotator, FVector(36.f, 36.f, 0.02f), Ion, false, 0.6f);
+	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadCore"), 1, FVector(PadLocation.X, PadLocation.Y, 2), FRotator::ZeroRotator, FVector(32.f, 32.f, 0.02f), PadGrey);
+	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadH1"), 0, FVector(PadLocation.X, PadLocation.Y - 700, 3), FRotator::ZeroRotator, FVector(12.f, 1.5f, 0.02f), Marking);
+	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadH2"), 0, FVector(PadLocation.X, PadLocation.Y + 700, 3), FRotator::ZeroRotator, FVector(12.f, 1.5f, 0.02f), Marking);
+	OdysseyShapeKit::Add(this, RootComponent, TEXT("PadH3"), 0, FVector(PadLocation.X, PadLocation.Y, 3), FRotator::ZeroRotator, FVector(1.5f, 14.f, 0.02f), Marking);
+
+	// floodlight masts on the apron (switchable)
+	const FVector Masts[] = {FVector(G.X + 1500.0, -5200, 0), FVector(G.X + 1500.0, 5200, 0), FVector(G.X + 10500.0, -5200, 0), FVector(G.X + 10500.0, 5200, 0), FVector(PadLocation.X - 2300, PadLocation.Y - 2300, 0)};
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Masts); ++i)
+	{
+		OdysseyShapeKit::Add(this, RootComponent, *FString::Printf(TEXT("Mast%d"), i), 1, Masts[i] + FVector(0, 0, 900), FRotator::ZeroRotator, FVector(0.35f, 0.35f, 18.f), Concrete, true);
+		OdysseyShapeKit::Add(this, RootComponent, *FString::Printf(TEXT("Lamp%d"), i), 0, Masts[i] + FVector(0, 0, 1820), FRotator::ZeroRotator, FVector(1.2f, 1.2f, 0.4f), FLinearColor(1.f, 0.95f, 0.85f), false, 5.f);
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this, *FString::Printf(TEXT("Flood%d"), i));
+		L->SetupAttachment(RootComponent);
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetRelativeLocation(Masts[i] + FVector(0, 0, 1700));
+		L->SetIntensityUnits(ELightUnits::Candelas);
+		L->SetIntensity(9000.f);
+		L->SetAttenuationRadius(6500.f);
+		L->SetCastShadows(false);  // cheap: no shadow maps for the floods
+		L->SetLightColor(FLinearColor(1.f, 0.93f, 0.82f));
+		L->RegisterComponent();
+		AddInstanceComponent(L);
+	}
+	if (S->bSpawnSun)
+	{
+		FActorSpawnParameters SP;
+		SP.Name = TEXT("SurfaceSun");
+		if (ADirectionalLight* Sun = W->SpawnActor<ADirectionalLight>(FVector(G.X, 0, 5000), FRotator(-38.f, 205.f, 0.f), SP))
+		{
+			Sun->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+			if (UDirectionalLightComponent* D = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
+			{
+				D->SetIntensity(4.f);
+				D->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
+				D->SetDynamicShadowDistanceMovableLight(12000.f);
+			}
+		}
+	}
+
+	// --- gate + consoles -------------------------------------------------------------------------
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	P.Name = TEXT("HangarGate");
+	Gate = W->SpawnActor<AOdysseyHangarGate>(G, FRotator::ZeroRotator, P);
+
+	P.Name = TEXT("Console_SurfaceOps");
+	GateConsole = W->SpawnActor<AOdysseyControlConsole>(G + FVector(-500, 900, 60), FRotator::ZeroRotator, P);
+	if (GateConsole)
+	{
+		GateConsole->Function = EOdysseyConsoleFunction::OpenGate;
+		GateConsole->DisplayName = LOCTEXT("SurfaceOps", "SURFACE OPS console");
+		GateConsole->Target = Gate;
+	}
+	P.Name = TEXT("Switch_Floodlights");
+	LightSwitch = W->SpawnActor<AOdysseyControlConsole>(G + FVector(500, -1700, 60), FRotator::ZeroRotator, P);
+	if (LightSwitch)
+	{
+		LightSwitch->Function = EOdysseyConsoleFunction::FloodLights;
+		LightSwitch->DisplayName = LOCTEXT("Floods", "apron floodlights");
+		LightSwitch->Lights.Add(this);
+	}
+
+	// --- vehicles (spawned on the ground at ride height; physics settles them) ---------------------
+	auto Ride = [](const UClass* C) { return C->GetDefaultObject<AOdysseyVehicleBase>()->Definition->RideHeightCm + 5.f; };
+	P.Name = TEXT("Rover_Pathfinder");
+	Rover = W->SpawnActor<AOdysseyRover>(G + FVector(3000, -3500, Ride(AOdysseyRover::StaticClass())), FRotator(0, 0, 0), P);
+	P.Name = TEXT("Aircraft_Skylark");
+	Aircraft = W->SpawnActor<AOdysseyAircraft>(G + FVector(9000, 0, Ride(AOdysseyAircraft::StaticClass())), FRotator(0, 0, 0), P);
+	P.Name = TEXT("Lander_LV2");
+	Rocket = W->SpawnActor<AOdysseyRocket>(PadLocation + FVector(0, 0, Ride(AOdysseyRocket::StaticClass())), FRotator(90.f, 0.f, 0.f), P);
+	if (Rocket)
+	{
+		Rocket->LandingTarget = PadLocation;
+	}
+	P.Name = TEXT("Drone_AID03");
+	Drone = W->SpawnActor<AOdysseyDrone>(G + FVector(2500, 3000, Ride(AOdysseyDrone::StaticClass())), FRotator::ZeroRotator, P);
+
+	P.Name = TEXT("Console_DroneStation");
+	DroneStation = W->SpawnActor<AOdysseyControlConsole>(G + FVector(1800, 3000, 60), FRotator::ZeroRotator, P);
+	if (DroneStation)
+	{
+		DroneStation->Function = EOdysseyConsoleFunction::DroneStation;
+		DroneStation->DisplayName = LOCTEXT("DroneStation", "drone control station");
+		DroneStation->Target = Drone;
+	}
+	P.Name = TEXT("Console_LaunchControl");
+	LaunchControl = W->SpawnActor<AOdysseyControlConsole>(PadLocation + FVector(-3200, 0, 60), FRotator::ZeroRotator, P);
+	if (LaunchControl)
+	{
+		LaunchControl->Function = EOdysseyConsoleFunction::LaunchControl;
+		LaunchControl->DisplayName = LOCTEXT("LaunchControl", "LAUNCH CONTROL");
+		LaunchControl->Target = Rocket;
+	}
+	UE_LOG(LogOdysseyGameplay, Log, TEXT("surface complex built: gate %s, rover %s, aircraft %s, lander %s, drone %s, runway %.0f m"),
+		*G.ToString(), *GetNameSafe(Rover), *GetNameSafe(Aircraft), *GetNameSafe(Rocket), *GetNameSafe(Drone), RunwayLen / 100.0);
+}
+
+#undef LOCTEXT_NAMESPACE

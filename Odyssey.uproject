@@ -13,7 +13,8 @@
 		{ "Name": "OdysseyUI", "Type": "Runtime", "LoadingPhase": "Default" },
 		{ "Name": "OdysseyDebug", "Type": "Runtime", "LoadingPhase": "Default" },
 		{ "Name": "OdysseySpace", "Type": "Runtime", "LoadingPhase": "Default" },
-		{ "Name": "OdysseyAccount", "Type": "Runtime", "LoadingPhase": "Default" }
+		{ "Name": "OdysseyAccount", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "OdysseyGameplay", "Type": "Runtime", "LoadingPhase": "Default" }
 	],
 	"Plugins": [
 		{ "Name": "OdysseyAPI", "Enabled": true },

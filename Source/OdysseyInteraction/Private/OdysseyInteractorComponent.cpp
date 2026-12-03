@@ -7,6 +7,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "OdysseyInteractableComponent.h"
+#include "OdysseyInteractable.h"
 
 UOdysseyInteractorComponent::UOdysseyInteractorComponent()
 {
@@ -26,8 +27,30 @@ void UOdysseyInteractorComponent::TickComponent(float DeltaTime, ELevelTick Tick
 	{
 		return;
 	}
+	RescanNow();
+}
+
+IOdysseyInteractable* UOdysseyInteractorComponent::GetFocusedLocalInterface() const
+{
+	return Cast<IOdysseyInteractable>(FocusedLocal.Get());
+}
+
+FText UOdysseyInteractorComponent::GetFocusedPrompt() const
+{
+	if (const IOdysseyInteractable* L = GetFocusedLocalInterface())
+	{
+		return L->GetInteractionPrompt(GetOwner());
+	}
+	return Focused.IsValid() ? Focused->PromptText : FText::GetEmpty();
+}
+
+void UOdysseyInteractorComponent::RescanNow()
+{
 	SinceScan = 0.f;
-	UOdysseyInteractableComponent* Best = FindBest();
+	UOdysseyInteractableComponent* Best = nullptr;
+	AActor* BestLocal = nullptr;
+	FindBest(Best, BestLocal);
+	FocusedLocal = BestLocal;
 	if (Best != Focused.Get())
 	{
 		if (Focused.IsValid()) Focused->SetFocused(false);
@@ -37,13 +60,15 @@ void UOdysseyInteractorComponent::TickComponent(float DeltaTime, ELevelTick Tick
 	}
 }
 
-UOdysseyInteractableComponent* UOdysseyInteractorComponent::FindBest() const
+void UOdysseyInteractorComponent::FindBest(UOdysseyInteractableComponent*& OutComponent, AActor*& OutLocal) const
 {
+	OutComponent = nullptr;
+	OutLocal = nullptr;
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	const APlayerController* PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
-	if (!PC)
+	if (!PC || Pawn->IsHidden())
 	{
-		return nullptr;
+		return;  // not player-controlled, or boarded (the pilot is hidden inside a vehicle)
 	}
 	FVector ViewLoc;
 	FRotator ViewRot;
@@ -54,10 +79,12 @@ UOdysseyInteractableComponent* UOdysseyInteractorComponent::FindBest() const
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(OdysseyInteractScan), false, Pawn);
 	GetWorld()->OverlapMultiByObjectType(Overlaps, PawnLoc, FQuat::Identity,
-		FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(400.f), Params);
+		FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(600.f), Params);
 
 	UOdysseyInteractableComponent* Best = nullptr;
 	float BestScore = -1.f;
+	AActor* BestLocal = nullptr;
+	float BestLocalScore = -1.f;
 	const float MinDot = FMath::Cos(FMath::DegreesToRadians(MaxViewAngleDegrees));
 	TSet<const AActor*> Seen;
 	for (const FOverlapResult& O : Overlaps)
@@ -65,6 +92,37 @@ UOdysseyInteractableComponent* UOdysseyInteractorComponent::FindBest() const
 		const AActor* A = O.GetActor();
 		if (!A || Seen.Contains(A)) continue;
 		Seen.Add(A);
+		if (const IOdysseyInteractable* L = Cast<IOdysseyInteractable>(A); L && A != Pawn)
+		{
+			// local interactables: distance to their interaction point, a wider cone for big things
+			// (vehicles), line of sight to that point (ignoring the target itself)
+			const FVector P = L->GetInteractionLocation();
+			const float Dist = FVector::Dist(P, PawnLoc);
+			const float Range = L->GetInteractionRange();
+			if (Dist <= Range)
+			{
+				const FVector Dir = (P - ViewLoc).GetSafeNormal();
+				const float Dot = FVector::DotProduct(Forward, Dir);
+				const bool bClose = Dist < Range * 0.45f;   // right next to it: facing barely matters
+				if (Dot >= MinDot || (bClose && Dot > 0.f))
+				{
+					FCollisionQueryParams LP(SCENE_QUERY_STAT(OdysseyInteractLos), false, Pawn);
+					LP.AddIgnoredActor(A);
+					FHitResult Hit;
+					const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, P, ECC_Visibility, LP)
+						&& Hit.GetActor() != nullptr && !Hit.GetActor()->IsAttachedTo(A);
+					if (!bBlocked)
+					{
+						const float Score = Dot * 2.f - Dist / Range;
+						if (Score > BestLocalScore)
+						{
+							BestLocalScore = Score;
+							BestLocal = const_cast<AActor*>(A);
+						}
+					}
+				}
+			}
+		}
 		UOdysseyInteractableComponent* I = A->FindComponentByClass<UOdysseyInteractableComponent>();
 		if (!I) continue;
 		const FVector To = A->GetActorLocation() - PawnLoc;
@@ -87,11 +145,29 @@ UOdysseyInteractableComponent* UOdysseyInteractorComponent::FindBest() const
 			Best = I;
 		}
 	}
-	return Best;
+	// one focus: the better-scoring of the two kinds (backend-bound panels win near-ties, so a door
+	// beside a console never steals the station interaction)
+	if (BestLocal && (!Best || BestLocalScore > BestScore + 0.25f))
+	{
+		OutLocal = BestLocal;
+	}
+	else
+	{
+		OutComponent = Best;
+	}
 }
 
 void UOdysseyInteractorComponent::Interact()
 {
+	if (IOdysseyInteractable* L = GetFocusedLocalInterface())
+	{
+		FText Reason;
+		if (L->CanInteract(GetOwner(), Reason) && L->BeginInteract(GetOwner()))
+		{
+			++LocalInteractions;
+		}
+		return;
+	}
 	if (Focused.IsValid())
 	{
 		Focused->ActivateInteraction();

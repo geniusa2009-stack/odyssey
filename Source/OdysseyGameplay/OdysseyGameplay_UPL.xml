@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ODYSSEY camera-motion control (Android), opt-in only.
+  * Declares CAMERA (runtime permission, requested only when the player turns on "Camera Gesture
+    Control" in Settings) and the camera hardware as NOT required, so devices without a front camera
+    still install the game.
+  * Adds four GameActivity methods used over JNI by FOdysseyAndroidCameraFrameSource:
+      AndroidThunkJava_OdysseyCamMotionStart()      -> boolean  (false: no permission / no camera)
+      AndroidThunkJava_OdysseyCamMotionStop()
+      AndroidThunkJava_OdysseyCamMotionFrameIndex() -> long     (increments per new frame)
+      AndroidThunkJava_OdysseyCamMotionFrame()      -> byte[160*120] luma (copy of the latest frame)
+  Privacy: frames are greyscale, 160x120, kept only as the single latest frame in memory and
+  overwritten every frame. Nothing is recorded, saved, uploaded or analysed for identity / faces —
+  the C++ side only estimates global image motion. Stop() closes the camera and clears the buffer.
+-->
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+	<androidManifestUpdates>
+		<addPermission android:name="android.permission.CAMERA" />
+		<addFeature android:name="android.hardware.camera" android:required="false" />
+		<addFeature android:name="android.hardware.camera.front" android:required="false" />
+	</androidManifestUpdates>
+
+	<gameActivityImportAdditions>
+		<insert>
+import android.content.pm.PackageManager;
+import android.graphics.ImageFormat;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.util.Size;
+import java.nio.ByteBuffer;
+import java.util.Collections;
+		</insert>
+	</gameActivityImportAdditions>
+
+	<gameActivityClassAdditions>
+		<insert>
+	private static final int ODY_CAM_W = 160;
+	private static final int ODY_CAM_H = 120;
+	private final Object odyCamLock = new Object();
+	private byte[] odyCamFrame = new byte[ODY_CAM_W * ODY_CAM_H];
+	private long odyCamIndex = 0;
+	private HandlerThread odyCamThread;
+	private Handler odyCamHandler;
+	private CameraDevice odyCamDevice;
+	private CameraCaptureSession odyCamSession;
+	private ImageReader odyCamReader;
+
+	private String odyCamPickFront(CameraManager cm) throws Exception
+	{
+		String fallback = null;
+		for (String id : cm.getCameraIdList())
+		{
+			Integer facing = cm.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING);
+			if (facing != null &amp;&amp; facing == CameraCharacteristics.LENS_FACING_FRONT) return id;
+			if (fallback == null) fallback = id;
+		}
+		return fallback;
+	}
+
+	private Size odyCamPickSize(CameraManager cm, String id) throws Exception
+	{
+		StreamConfigurationMap map = cm.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+		Size best = null;
+		for (Size s : map.getOutputSizes(ImageFormat.YUV_420_888))
+		{
+			if (s.getWidth() &lt; ODY_CAM_W || s.getHeight() &lt; ODY_CAM_H) continue;
+			if (best == null || (long)s.getWidth() * s.getHeight() &lt; (long)best.getWidth() * best.getHeight()) best = s;
+		}
+		return best != null ? best : new Size(320, 240);
+	}
+
+	// Downsample the Y plane to 160x120 (nearest) into the single shared buffer.
+	private void odyCamConsume(Image img)
+	{
+		Image.Plane y = img.getPlanes()[0];
+		ByteBuffer buf = y.getBuffer();
+		int rowStride = y.getRowStride();
+		int pixStride = y.getPixelStride();
+		int w = img.getWidth();
+		int h = img.getHeight();
+		synchronized (odyCamLock)
+		{
+			for (int j = 0; j &lt; ODY_CAM_H; ++j)
+			{
+				int sy = j * h / ODY_CAM_H;
+				for (int i = 0; i &lt; ODY_CAM_W; ++i)
+				{
+					int sx = i * w / ODY_CAM_W;
+					odyCamFrame[j * ODY_CAM_W + i] = buf.get(sy * rowStride + sx * pixStride);
+				}
+			}
+			++odyCamIndex;
+		}
+	}
+
+	public boolean AndroidThunkJava_OdysseyCamMotionStart()
+	{
+		if (odyCamDevice != null) return true;
+		if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return false;
+		try
+		{
+			final CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
+			final String id = odyCamPickFront(cm);
+			if (id == null) return false;
+			Size size = odyCamPickSize(cm, id);
+			odyCamThread = new HandlerThread("OdysseyCamMotion");
+			odyCamThread.start();
+			odyCamHandler = new Handler(odyCamThread.getLooper());
+			odyCamReader = ImageReader.newInstance(size.getWidth(), size.getHeight(), ImageFormat.YUV_420_888, 2);
+			odyCamReader.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener()
+			{
+				@Override public void onImageAvailable(ImageReader r)
+				{
+					Image img = r.acquireLatestImage();
+					if (img == null) return;
+					try { odyCamConsume(img); } finally { img.close(); }
+				}
+			}, odyCamHandler);
+			cm.openCamera(id, new CameraDevice.StateCallback()
+			{
+				@Override public void onOpened(CameraDevice d)
+				{
+					odyCamDevice = d;
+					try
+					{
+						final CaptureRequest.Builder b = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+						b.addTarget(odyCamReader.getSurface());
+						d.createCaptureSession(Collections.singletonList(odyCamReader.getSurface()), new CameraCaptureSession.StateCallback()
+						{
+							@Override public void onConfigured(CameraCaptureSession s)
+							{
+								odyCamSession = s;
+								try { s.setRepeatingRequest(b.build(), null, odyCamHandler); } catch (Exception e) { Log.debug("[ODYSSEY] camera motion: request failed"); }
+							}
+							@Override public void onConfigureFailed(CameraCaptureSession s) { Log.debug("[ODYSSEY] camera motion: session failed"); }
+						}, odyCamHandler);
+					}
+					catch (Exception e) { Log.debug("[ODYSSEY] camera motion: session error"); }
+				}
+				@Override public void onDisconnected(CameraDevice d) { d.close(); odyCamDevice = null; }
+				@Override public void onError(CameraDevice d, int error) { d.close(); odyCamDevice = null; }
+			}, odyCamHandler);
+			return true;
+		}
+		catch (Exception e)
+		{
+			Log.debug("[ODYSSEY] camera motion: start failed");
+			AndroidThunkJava_OdysseyCamMotionStop();
+			return false;
+		}
+	}
+
+	public void AndroidThunkJava_OdysseyCamMotionStop()
+	{
+		try { if (odyCamSession != null) odyCamSession.close(); } catch (Exception e) {}
+		try { if (odyCamDevice != null) odyCamDevice.close(); } catch (Exception e) {}
+		try { if (odyCamReader != null) odyCamReader.close(); } catch (Exception e) {}
+		if (odyCamThread != null) odyCamThread.quitSafely();
+		odyCamSession = null;
+		odyCamDevice = null;
+		odyCamReader = null;
+		odyCamThread = null;
+		odyCamHandler = null;
+		synchronized (odyCamLock)
+		{
+			java.util.Arrays.fill(odyCamFrame, (byte) 0);
+			odyCamIndex = 0;
+		}
+	}
+
+	public long AndroidThunkJava_OdysseyCamMotionFrameIndex()
+	{
+		synchronized (odyCamLock) { return odyCamIndex; }
+	}
+
+	public byte[] AndroidThunkJava_OdysseyCamMotionFrame()
+	{
+		synchronized (odyCamLock) { return odyCamFrame.clone(); }
+	}
+		</insert>
+	</gameActivityClassAdditions>
+</root>
