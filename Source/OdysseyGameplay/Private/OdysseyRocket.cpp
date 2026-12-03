@@ -692,7 +692,7 @@ void AOdysseyRocket::AddHUDLines(FOdysseyHUDData& Out) const
 	if (!bGrounded && Out.AltitudeM < 2000.0 && Out.VerticalSpeedMs < -80.0) Out.Warnings.Add(TEXT("HIGH DESCENT RATE"));
 	if (!bGrounded && Out.AltitudeM < 300.0 && !bGearDown) Out.Warnings.Add(TEXT("LEGS UP"));
 	if (!bGrounded && Out.AltitudeM < 500.0 && Tilt > D->SafeLandingTiltDeg * 1.5f && Out.VerticalSpeedMs < 0.0) Out.Warnings.Add(TEXT("TILT"));
-	if (bGrounded && !AreSystemsOnline() && Power != EOdysseyPowerState::Starting) Out.Warnings.Add(TEXT("SYSTEMS OFF — press P / SYSTEMS"));
+	if (bGrounded && !AreSystemsOnline() && Power != EOdysseyPowerState::Starting) Out.Warnings.Add(TEXT("SYSTEMS OFF — switch on SYS"));
 }
 
 #undef LOCTEXT_NAMESPACE

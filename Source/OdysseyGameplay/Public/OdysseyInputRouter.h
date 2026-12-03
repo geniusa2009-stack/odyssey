@@ -124,6 +124,7 @@ private:
 	bool bCameraFallbackNoticed = false;
 	bool bInputEnabled = true;
 	bool bTouchLayoutDirty = true;
+	bool bLayoutHadGyro = false;  // gyro availability the touch layout was last built with
 	int32 ContextSwitches = 0;
 	int32 DispatchedActions = 0;
 	FDelegateHandle FeedbackHandle;

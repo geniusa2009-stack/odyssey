@@ -16,6 +16,9 @@ public class OdysseyCore : ModuleRules
 			// Play release bundles come out of UE unsigned; the upload key signs a copy afterwards
 			// (no keystore password in any ini or generated Gradle file).
 			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "OdysseyPlaySigning_UPL.xml"));
+			// Drops BILLING / CHECK_LICENSE (no purchases, no Play licensing) and keeps the game full screen
+			// after the notification shade (see the file).
+			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "OdysseyAndroid_UPL.xml"));
 		}
 	}
 }

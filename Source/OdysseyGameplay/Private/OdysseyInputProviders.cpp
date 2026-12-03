@@ -1,6 +1,7 @@
 #include "OdysseyMotionInputProvider.h"
 
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "OdysseyInputBindings.h"
 #include "OdysseyTouchControls.h"
 
@@ -209,12 +210,41 @@ void FOdysseyGyroProvider::InjectSample(const FVector& Gravity, const FVector& R
 	InjectedRate = RotationRate;
 }
 
+namespace
+{
+	TAutoConsoleVariable<int32> CVarGyroDebug(TEXT("odyssey.gyro.debug"), 0,
+		TEXT("1: log the gyro sample, neutral frame, tilt and look rate four times a second (device testing)"));
+}
+
+void FOdysseyGyroProvider::SetNeutral(const FVector& Up)
+{
+	Neutral = Up.GetSafeNormal();
+	// screen-right projected into the plane normal to "up"; if the phone is held on its side, fall back
+	// to screen-top so the frame stays defined
+	FVector Right = FVector(0, 1, 0) - Neutral * FVector::DotProduct(FVector(0, 1, 0), Neutral);
+	if (Right.SizeSquared() < 0.05)
+	{
+		Right = FVector(0, 0, 1) - Neutral * FVector::DotProduct(FVector(0, 0, 1), Neutral);
+	}
+	NeutralRight = Right.GetSafeNormal();
+	// upright phone (Up = +Z): Up x Right = Z x Y = -X, i.e. out of the screen. A top-away tilt moves
+	// "up" toward the viewer side of the screen, so G . NeutralAway grows.
+	NeutralAway = FVector::CrossProduct(Neutral, NeutralRight).GetSafeNormal();
+}
+
+FString FOdysseyGyroProvider::DescribeSample() const
+{
+	return FString::Printf(TEXT("up %s  rate %s rad/s  neutral %s  tilt %s  look rate %s deg/s"), *LastGravity.ToCompactString(),
+		*LastRate.ToCompactString(), *Neutral.ToCompactString(), *SmoothedTilt.ToString(), *SmoothedRate.ToString());
+}
+
 bool FOdysseyGyroProvider::Poll(float Dt, const FOdysseyInputTuning& T, EOdysseyControlContext Context, FOdysseyRawInput& Raw)
 {
 	if (!T.bGyroEnabled)
 	{
 		EnabledSeconds = 0.f;
 		SmoothedTilt = FVector2D::ZeroVector;
+		SmoothedRate = FVector2D::ZeroVector;
 		return false;  // disabled: never contributes
 	}
 	EnabledSeconds += Dt;
@@ -237,6 +267,8 @@ bool FOdysseyGyroProvider::Poll(float Dt, const FOdysseyInputTuning& T, EOdyssey
 		return false;  // no sensor data (desktop, or a device without motion sensors)
 	}
 	bSeenData = true;
+	LastGravity = Gravity;
+	LastRate = Rate;
 
 	// low-pass the gravity vector (filtering), then optional exponential smoothing on the output
 	const float Lp = FMath::Clamp(Dt * 18.f, 0.f, 1.f);
@@ -246,15 +278,16 @@ bool FOdysseyGyroProvider::Poll(float Dt, const FOdysseyInputTuning& T, EOdyssey
 		// calibrate on the current pose: snap the filter to it, otherwise the neutral would be a
 		// half-converged average and a steady hold would read as a slow drift
 		FilteredGravity = Gravity.GetSafeNormal();
-		Neutral = FilteredGravity;
+		SetNeutral(FilteredGravity);
 		SmoothedTilt = FVector2D::ZeroVector;
+		SmoothedRate = FVector2D::ZeroVector;
 		bRecenterPending = false;
 		UE_LOG(LogOdysseyGameplay, Log, TEXT("gyro calibrated: neutral %s"), *Neutral.ToString());
 	}
-	// tilt relative to neutral (device landscape frame: x across the screen, y up the screen)
-	const FVector D = FilteredGravity.GetSafeNormal() - Neutral;
+	// tilt in the neutral frame (0 at the calibrated pose)
+	const FVector G = FilteredGravity.GetSafeNormal();
 	const float Full = FMath::Sin(FMath::DegreesToRadians(MaxTiltDeg));
-	FVector2D Raw2(D.Y / Full, -D.X / Full);
+	FVector2D Raw2(-FVector::DotProduct(G, NeutralRight) / Full, FVector::DotProduct(G, NeutralAway) / Full);
 	Raw2 = OdysseyGameplay::ApplyDeadZone(Raw2, T.DeadZone);
 	Raw2 *= T.GyroSensitivity;
 	Raw2.X = FMath::Clamp(Raw2.X * (T.bInvertX ? -1.f : 1.f), -1.f, 1.f);
@@ -265,11 +298,20 @@ bool FOdysseyGyroProvider::Poll(float Dt, const FOdysseyInputTuning& T, EOdyssey
 	Raw.Tilt += SmoothedTilt;
 	Raw.bTiltValid = true;
 
-	// rotation rate -> look (rad/s -> deg this frame); yaw around the screen-up axis, pitch across it
-	FVector2D RateDeg(FMath::RadiansToDegrees(Rate.Y), FMath::RadiansToDegrees(Rate.X));
+	// rotation rate -> look. Yaw is the rotation about the neutral "up" axis (turning the body), pitch
+	// the rotation about screen-right; both in deg this frame. In Unreal's left-handed motion space a
+	// turn to the right is a positive rate about "up", and the back of the phone rising (top edge toward
+	// the player) a positive rate about screen-right, which must look up (negative look Y).
+	FVector2D RateDeg(FMath::RadiansToDegrees(FVector::DotProduct(Rate, Neutral)), -FMath::RadiansToDegrees(FVector::DotProduct(Rate, NeutralRight)));
 	RateDeg = OdysseyGameplay::ApplyDeadZone(RateDeg / 180.f, T.DeadZone * 0.3f) * 180.f;
 	SmoothedRate = FMath::Lerp(SmoothedRate, RateDeg, K);
 	Raw.SensorLookDeg += SmoothedRate * Dt * T.GyroSensitivity;
+
+	if (CVarGyroDebug.GetValueOnGameThread() != 0 && (DebugClock += Dt) >= 0.25f)
+	{
+		DebugClock = 0.f;
+		UE_LOG(LogOdysseyGameplay, Display, TEXT("gyro %s"), *DescribeSample());
+	}
 	return SmoothedTilt.Size() > 0.05f || SmoothedRate.Size() > 5.f;
 }
 

@@ -83,6 +83,33 @@ Other settings:
 
 All of them are saved locally and synced to the player profile, except the camera-motion opt-in.
 
+## Gyroscope and camera-motion conventions
+
+The gyro uses the "window" model: the phone is a window onto the world.
+- Turning the phone right (around its screen normal at calibration) looks right.
+- Tilting the top edge away from you looks down.
+
+`UOdysseyMotionInputProvider` measures both against a neutral frame captured at calibration and on every recentre. That frame is the gravity "up" vector plus its right and away axes, so the mapping holds in landscape whichever side is down. Readings come from UE's unified motion space (`Android.UnifyMotionSpace=1`).
+
+Tilt is a virtual stick:
+- clockwise roll is stick right;
+- top edge away is stick forward (aircraft nose down, like the stick).
+
+Camera motion turns the image shift into look:
+- The shift is first rotated by the camera frame's rotation relative to the display (`AndroidThunkJava_OdysseyCamMotionRotation`). That rotation comes from the sensor orientation, the lens facing and the display rotation.
+- Panning the phone right looks right.
+
+## Mobile lighting
+
+The project uses fixed exposure. On the mobile renderer (ES3.1) the outdoor surface is otherwise almost black. So `AOdysseySurfaceComplex` adds two bounded post-process regions, at priority 20 so they win over the map's unbound volume (priority 10):
+- the ground and sky in front of the gate;
+- the sky above 30 m over and behind the station.
+
+Each region is 80 km across and 20 km high.
+- It sets the absolute `MobileOutdoorExposureBias`, default −2.5, tuned on a Galaxy A55.
+- It does this only at feature level ES3.1 and below, and `bMobileOutdoorExposure` switches it off.
+- Desktop rendering is unchanged.
+
 ## Camera motion control: privacy
 
 * **Off by default.** It runs only when the player sets *Camera gesture control* to ON **and** picks the CAMERA MOTION mode.
@@ -103,7 +130,16 @@ All of them are saved locally and synced to the player profile, except the camer
 | `Odyssey.Camera [next\|<profile id>]` | Cycle or select a camera profile |
 | `Odyssey.Input.Rebind <Context> <Action> <Key>` | Rebind and save |
 | `Odyssey.Input.Recenter` | Recentre gyro / camera motion and the camera |
-| `Odyssey.Gameplay.Status` | Log possession, context, providers, camera and vehicle HUD |
+| `Odyssey.Gameplay.Status` | Log possession, context, position and view, requested and effective input mode, active source, live gyro sample and camera-motion frame |
+| `Odyssey.Dev.Goto <actor>` | Development builds only: teleport the character on foot to a vehicle's entry point, or 2.5 m in front of another actor, facing it |
+
+Development console variables (also settable on a device with `adb shell am broadcast -a android.intent.action.RUN -e cmd '<cmd>'`):
+
+| Variable | Effect |
+|---|---|
+| `odyssey.gyro.debug 1` | Log gravity, rate and the stick / look output every 0.25 s |
+| `odyssey.cammotion.debug 1` | Log each estimated shift, its confidence and variance, and the frame rotation |
+| `odyssey.cammotion.rotation <deg>` | Override the camera frame rotation (−1 = automatic) |
 
 ## Tests
 

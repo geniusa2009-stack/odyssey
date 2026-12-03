@@ -4,11 +4,12 @@
   * Declares CAMERA (runtime permission, requested only when the player turns on "Camera Gesture
     Control" in Settings) and the camera hardware as NOT required, so devices without a front camera
     still install the game.
-  * Adds four GameActivity methods used over JNI by FOdysseyAndroidCameraFrameSource:
+  * Adds five GameActivity methods used over JNI by FOdysseyAndroidCameraFrameSource:
       AndroidThunkJava_OdysseyCamMotionStart()      -> boolean  (false: no permission / no camera)
       AndroidThunkJava_OdysseyCamMotionStop()
       AndroidThunkJava_OdysseyCamMotionFrameIndex() -> long     (increments per new frame)
       AndroidThunkJava_OdysseyCamMotionFrame()      -> byte[160*120] luma (copy of the latest frame)
+      AndroidThunkJava_OdysseyCamMotionRotation()   -> int      (frame -> upright view, clockwise degrees)
   Privacy: frames are greyscale, 160x120, kept only as the single latest frame in memory and
   overwritten every frame. Nothing is recorded, saved, uploaded or analysed for identity / faces —
   the C++ side only estimates global image motion. Stop() closes the camera and clears the buffer.
@@ -52,6 +53,8 @@ import java.util.Collections;
 	private CameraDevice odyCamDevice;
 	private CameraCaptureSession odyCamSession;
 	private ImageReader odyCamReader;
+	private int odyCamSensorOrientation = 0;
+	private boolean odyCamFront = true;
 
 	private String odyCamPickFront(CameraManager cm) throws Exception
 	{
@@ -111,6 +114,11 @@ import java.util.Collections;
 			final String id = odyCamPickFront(cm);
 			if (id == null) return false;
 			Size size = odyCamPickSize(cm, id);
+			CameraCharacteristics chars = cm.getCameraCharacteristics(id);
+			Integer orient = chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
+			Integer facing = chars.get(CameraCharacteristics.LENS_FACING);
+			odyCamSensorOrientation = orient != null ? orient : 0;
+			odyCamFront = facing == null || facing == CameraCharacteristics.LENS_FACING_FRONT;
 			odyCamThread = new HandlerThread("OdysseyCamMotion");
 			odyCamThread.start();
 			odyCamHandler = new Handler(odyCamThread.getLooper());
@@ -174,6 +182,25 @@ import java.util.Collections;
 			java.util.Arrays.fill(odyCamFrame, (byte) 0);
 			odyCamIndex = 0;
 		}
+	}
+
+	// Clockwise rotation that makes a frame the camera's own upright view on the current screen
+	// orientation (front camera: sensor + display, back camera: sensor - display; no mirroring).
+	public int AndroidThunkJava_OdysseyCamMotionRotation()
+	{
+		int degrees = 0;
+		try
+		{
+			switch (getWindowManager().getDefaultDisplay().getRotation())
+			{
+				case android.view.Surface.ROTATION_90: degrees = 90; break;
+				case android.view.Surface.ROTATION_180: degrees = 180; break;
+				case android.view.Surface.ROTATION_270: degrees = 270; break;
+				default: degrees = 0; break;
+			}
+		}
+		catch (Exception e) {}
+		return odyCamFront ? (odyCamSensorOrientation + degrees) % 360 : (odyCamSensorOrientation - degrees + 360) % 360;
 	}
 
 	public long AndroidThunkJava_OdysseyCamMotionFrameIndex()

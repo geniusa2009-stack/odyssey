@@ -1,6 +1,8 @@
 #include "OdysseySurfaceComplex.h"
 
+#include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -151,6 +153,42 @@ void AOdysseySurfaceComplex::Build()
 				D->SetDynamicShadowDistanceMovableLight(12000.f);
 			}
 		}
+	}
+
+	// Outdoor exposure on phones: bounded post-process regions covering everything outside the station
+	// interior. One covers the ground and sky in front of the gate (apron, runway, pad, flight space);
+	// the other covers the sky above and behind the station, above 30 m (no interior is that tall), so
+	// aircraft circuits and lander flights stay lit. Each is 80 km across and 20 km high (the orbit
+	// band ceiling). The station interior keeps the map's exposure.
+	if (W->GetFeatureLevel() <= ERHIFeatureLevel::ES3_1 && S->bMobileOutdoorExposure)
+	{
+		const double Half = 4000000.0, Top = 2000000.0, Front = G.X + 200.0, InteriorTop = G.Z + 3000.0;
+		auto AddRegion = [this, S](const TCHAR* Name, const FVector& Min, const FVector& Max)
+		{
+			UBoxComponent* Box = NewObject<UBoxComponent>(this, FName(FString(Name) + TEXT("Volume")));
+			Box->SetupAttachment(RootComponent);
+			Box->SetMobility(EComponentMobility::Movable);
+			Box->SetBoxExtent((Max - Min) * 0.5, false);
+			Box->SetRelativeLocation((Max + Min) * 0.5);
+			Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);  // the PP region needs a physics body to measure distance
+			Box->SetCollisionResponseToAllChannels(ECR_Ignore);       // ... but it never blocks or overlaps anything
+			Box->SetGenerateOverlapEvents(false);
+			Box->SetHiddenInGame(true);
+			Box->RegisterComponent();
+			AddInstanceComponent(Box);
+			UPostProcessComponent* PP = NewObject<UPostProcessComponent>(this, Name);
+			PP->SetupAttachment(Box);
+			PP->bUnbound = false;
+			PP->BlendRadius = 400.f;
+			PP->Priority = 20.f;  // above the map's unbound volume (10), so the outdoor value always wins
+			PP->Settings.bOverride_AutoExposureBias = true;
+			PP->Settings.AutoExposureBias = S->MobileOutdoorExposureBias;
+			PP->RegisterComponent();
+			AddInstanceComponent(PP);
+		};
+		AddRegion(TEXT("OutdoorExposure"), FVector(Front, -Half, G.Z - 2000.0), FVector(Front + 2.0 * Half, Half, Top));
+		AddRegion(TEXT("OutdoorExposureAbove"), FVector(Front - 2.0 * Half, -Half, InteriorTop), FVector(Front, Half, Top));
+		UE_LOG(LogOdysseyGameplay, Log, TEXT("surface: mobile outdoor exposure bias %.1f (absolute)"), S->MobileOutdoorExposureBias);
 	}
 
 	// --- gate + consoles -------------------------------------------------------------------------

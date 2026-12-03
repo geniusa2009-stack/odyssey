@@ -192,6 +192,6 @@ void AOdysseyRover::AddHUDLines(FOdysseyHUDData& Out) const
 	Out.Lines.Add(FString::Printf(TEXT("BATTERY %d%%"), FMath::RoundToInt(Fuel * 100.f)));
 	Out.Lines.Add(bLights ? TEXT("LIGHTS ON") : TEXT("LIGHTS OFF"));
 	if (bParkingBrake) Out.Lines.Add(TEXT("PARKING BRAKE"));
-	if (!IsEngineRunning() && Power != EOdysseyPowerState::Starting) Out.Warnings.Add(TEXT("DRIVE OFF — press I / START"));
+	if (!IsEngineRunning() && Power != EOdysseyPowerState::Starting) Out.Warnings.Add(TEXT("DRIVE OFF — switch on POWER"));
 	if (GroundNormal.Z < 0.85f && bGrounded) Out.Warnings.Add(TEXT("STEEP SLOPE"));
 }

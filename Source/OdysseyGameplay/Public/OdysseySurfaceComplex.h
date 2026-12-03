@@ -33,6 +33,13 @@ public:
 	// Gate centre (the east edge of the hangar floor) and the complex's frame (+X outward).
 	UPROPERTY(EditAnywhere, Config, Category = "Surface") FVector GateLocation = FVector(7600, 0, 0);
 	UPROPERTY(EditAnywhere, Config, Category = "Surface") bool bSpawnSun = true;
+	// Outdoor exposure on the mobile renderer. The map's unbound post-process volume sets a fixed
+	// exposure tuned for the lit station interior; with no Lumen bounce or built sky light on mobile,
+	// the surface rendered nearly black on a phone. Outside the gate, on mobile only, this ABSOLUTE
+	// AutoExposureBias replaces the map's value. -2.5 was tuned on a Galaxy A55 (+4.5 blew the
+	// surface out to white; the map value left it black).
+	UPROPERTY(EditAnywhere, Config, Category = "Surface") bool bMobileOutdoorExposure = true;
+	UPROPERTY(EditAnywhere, Config, Category = "Surface") float MobileOutdoorExposureBias = -2.5f;
 	UPROPERTY(EditAnywhere, Config, Category = "Surface") float RunwayLengthM = 1400.f;
 
 	static const UOdysseyGameplaySettings* Get() { return GetDefault<UOdysseyGameplaySettings>(); }

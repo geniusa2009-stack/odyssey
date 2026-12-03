@@ -164,5 +164,5 @@ void AOdysseyDrone::AddHUDLines(FOdysseyHUDData& Out) const
 		Out.Lines.Add(FString::Printf(TEXT("LINK %.0f / %.0f m"), Range, Definition->RemoteRangeM));
 		if (Range > Definition->RemoteRangeM * 0.85f) Out.Warnings.Add(TEXT("SIGNAL WEAK — RANGE LIMIT"));
 	}
-	if (!IsEngineRunning() && Power != EOdysseyPowerState::Starting) Out.Warnings.Add(TEXT("MOTORS OFF — press I / MOTORS"));
+	if (!IsEngineRunning() && Power != EOdysseyPowerState::Starting) Out.Warnings.Add(TEXT("MOTORS OFF — start the MOTORS"));
 }

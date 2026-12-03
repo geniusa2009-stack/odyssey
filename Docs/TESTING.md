@@ -93,6 +93,27 @@ UnrealEditor-Cmd <path>/Odyssey.uproject -ExecCmds="Automation RunTests Odyssey;
   * The Flow run takes about 10 minutes of game time at `-benchmark -fps=60`.
   * See `Docs/GAMEPLAY_CONTROLS.md`.
 
+## 4. Android device testing (development bundles)
+
+A bundle cannot be installed directly. Turn the debug-signed development AAB into an APK set for the connected phone and install that:
+
+```
+java -jar $UE/Engine/Build/Android/Prebuilt/bundletool/bundletool-all-1.18.1.jar build-apks \
+  --bundle=ODYSSEY-Production-<ver>-debugsigned.aab --output=ODYSSEY-Production-<ver>-device.apks \
+  --connected-device --device-id=<serial> --ks=$HOME/.android/debug.keystore --ks-key-alias=androiddebugkey \
+  --ks-pass=pass:android --key-pass=pass:android
+java -jar .../bundletool-all-1.18.1.jar install-apks --apks=ODYSSEY-Production-<ver>-device.apks --device-id=<serial>
+```
+
+- **Console commands:** development builds take console commands over adb, for example `adb shell am broadcast -a android.intent.action.RUN -e cmd 'Odyssey.Gameplay.Status'`. The output appears in `adb logcat` under the `UE` tag. Useful ones:
+  - `Odyssey.Dev.Goto <actor>`
+  - `Odyssey.Possess <vehicle>`
+  - `odyssey.gyro.debug 1`
+  - `odyssey.cammotion.debug 1`
+- **Crashes:** symbolize native frames with the NDK's `llvm-addr2line -f -C -e Binaries/Android/Odyssey_Symbols_v<versionCode>/Odysseyarm64/libUnreal.so <pc>...`.
+- **Camera permission:** to test the prompt again, reset it with `pm revoke com.odyssey.space android.permission.CAMERA` then `pm clear-permission-flags com.odyssey.space android.permission.CAMERA user-set user-fixed`. Revoking stops the app.
+- **Limits of adb:** `adb input` is single-touch only, and `sendevent` is blocked by SELinux. Multi-touch (RUN while moving), tilting and panning the phone, and rotating it need a person holding the phone.
+
 ## Development fault controls (in game, non-Shipping)
 
 `Odyssey.Net.LoseCommandResponse [n]`, `Odyssey.Net.DropRealtime`, `Odyssey.Net.Scramble 0|1`,

@@ -125,6 +125,14 @@ private:
 };
 
 // Gyroscope / accelerometer. Reads APlayerController::GetInputMotionState (or injected samples).
+// Motion space (UE 5.5+ Android.UnifyMotionSpace=1): X into the screen, Y to the screen's right,
+// Z to the screen's top; gravity is the "up" direction in g, rotation rate in rad/s.
+// Tilt and look are measured in a frame built from the calibrated (neutral) pose, so the phone can
+// be held upright, at an angle or flat. Output conventions match the touch stick and touch look:
+//   tilt X  > 0 : rolled clockwise (right side down)      tilt Y > 0 : top edge tilted away (stick forward)
+//   look X  > 0 : turned right (yaw)                       look Y > 0 : look down
+// Look follows the "window" model: the view turns where the back of the phone points, so turning the
+// phone right looks right and tilting the top edge away (back of the phone toward the floor) looks down.
 class ODYSSEYGAMEPLAY_API FOdysseyGyroProvider : public IOdysseyMotionInputProvider
 {
 public:
@@ -145,6 +153,9 @@ public:
 	// Tests / devices without engine motion events: feed a sample (gravity in g, rate in rad/s).
 	void InjectSample(const FVector& Gravity, const FVector& RotationRate);
 	FVector2D GetSmoothedTilt() const { return SmoothedTilt; }
+	FVector2D GetSmoothedRate() const { return SmoothedRate; }
+	// Last raw sample and the neutral frame (diagnostics: Odyssey.Gameplay.Status, odyssey.gyro.debug).
+	FString DescribeSample() const;
 
 private:
 	TWeakObjectPtr<APlayerController> PC;
@@ -152,8 +163,14 @@ private:
 	bool bRecenterPending = true;
 	bool bInjected = false;
 	float EnabledSeconds = 0.f;
-	FVector Neutral = FVector(0, 0, -1);
-	FVector FilteredGravity = FVector(0, 0, -1);
+	FVector Neutral = FVector(0, 0, 1);
+	FVector NeutralRight = FVector(0, 1, 0);   // screen-right, orthogonal to Neutral
+	FVector NeutralAway = FVector(-1, 0, 0);   // in the neutral plane; +: top edge tilted away
+	FVector FilteredGravity = FVector(0, 0, 1);
+	FVector LastGravity = FVector::ZeroVector;
+	FVector LastRate = FVector::ZeroVector;
+	float DebugClock = 0.f;
+	void SetNeutral(const FVector& Up);
 	FVector InjectedGravity = FVector::ZeroVector;
 	FVector InjectedRate = FVector::ZeroVector;
 	FVector2D SmoothedTilt = FVector2D::ZeroVector;

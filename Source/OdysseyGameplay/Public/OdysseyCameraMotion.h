@@ -41,6 +41,9 @@ public:
 	virtual bool IsRunning() const = 0;
 	// Latest luma frame (row-major, W*H bytes). Returns false if no new frame since FrameIndex.
 	virtual bool GetLatestFrame(TArray<uint8>& OutLuma, int32& OutW, int32& OutH, uint64& InOutFrameIndex) = 0;
+	// Clockwise rotation (0/90/180/270) that turns the frame into the camera's own upright view on the
+	// current screen orientation (camera sensors are mounted rotated; landscape left/right differ).
+	virtual int32 GetRotationDegrees() const { return 0; }
 };
 
 // Global translation between two luma frames by coarse block matching (SAD) with sub-pixel refinement.
@@ -51,7 +54,10 @@ struct ODYSSEYGAMEPLAY_API FOdysseyMotionEstimator
 	int32 WorkH = 30;
 	// Estimated shift of Current relative to Previous (pixels at the working resolution) and a 0..1
 	// confidence (texture / match quality). Returns false if the frames are unusable.
-	bool Estimate(const TArray<uint8>& Previous, const TArray<uint8>& Current, int32 W, int32 H, FVector2D& OutShift, float& OutConfidence) const;
+	bool Estimate(const TArray<uint8>& Previous, const TArray<uint8>& Current, int32 W, int32 H, FVector2D& OutShift, float& OutConfidence, float* OutVariance = nullptr) const;
+	// A shift measured in frame pixels (x right, y down) expressed on the screen after the frame is
+	// rotated clockwise by Degrees (0/90/180/270).
+	static FVector2D RotateShift(const FVector2D& Shift, int32 Degrees);
 	static void Downsample(const TArray<uint8>& In, int32 W, int32 H, int32 OW, int32 OH, TArray<uint8>& Out);
 };
 
@@ -77,6 +83,9 @@ public:
 	// Opted in and permitted, but the camera does not deliver (in use by another app, hardware error).
 	bool HasFailed() const { return bEnabled && Permission.IsValid() && Permission->GetStatus() == EOdysseyCameraPermission::Granted && !bActive; }
 	int32 GetFramesProcessed() const { return FramesProcessed; }
+	// Diagnostics (status line, odyssey.cammotion.debug): last measured shift on screen, confidence,
+	// image variance (texture), frame rotation and the current look velocity.
+	FString DescribeLastFrame() const;
 	float DegreesPerPixel = 1.6f;   // working-resolution pixel -> look degrees
 
 	// Platform defaults: Android front camera (JNI) or unsupported elsewhere.
@@ -97,5 +106,10 @@ private:
 	bool bActive = false;
 	bool bRequested = false;
 	FVector2D Velocity = FVector2D::ZeroVector;
+	FVector2D LastShift = FVector2D::ZeroVector;
+	float LastConfidence = 0.f;
+	float LastVariance = 0.f;
+	int32 LastRotation = 0;
+	float DebugClock = 0.f;
 	TSharedPtr<bool> AliveToken;
 };

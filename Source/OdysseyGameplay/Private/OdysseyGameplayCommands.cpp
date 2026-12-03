@@ -110,6 +110,35 @@ namespace
 			if (UOdysseyInputRouter* R = PC ? PC->FindComponentByClass<UOdysseyInputRouter>() : nullptr) R->RecenterMotion();
 		}));
 
+#if !UE_BUILD_SHIPPING
+	// QA on a phone: put the player character next to an actor (a vehicle's boarding point) so a
+	// device test does not start with a long walk. Development builds only.
+	FAutoConsoleCommandWithWorldAndArgs CmdGoto(TEXT("Odyssey.Dev.Goto"), TEXT("Odyssey.Dev.Goto <ActorName> — (development) place the character beside an actor"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+		{
+			APlayerController* PC = FirstPC(W);
+			const UOdysseyPossessionManager* M = PC ? PC->FindComponentByClass<UOdysseyPossessionManager>() : nullptr;
+			APawn* Hero = M ? M->GetHomeCharacter() : nullptr;
+			if (!Hero || Args.Num() < 1 || M->IsInVehicle())
+			{
+				UE_LOG(LogOdysseyGameplay, Display, TEXT("Odyssey.Dev.Goto: needs an actor name, on foot"));
+				return;
+			}
+			for (TActorIterator<AActor> It(W); It; ++It)
+			{
+				if (!It->GetName().Contains(Args[0]) || *It == Hero) continue;
+				const AOdysseyVehicleBase* V = Cast<AOdysseyVehicleBase>(*It);
+				const FVector Target = V ? V->GetInteractionLocation() : It->GetActorLocation() + It->GetActorForwardVector() * 250.0;
+				const FRotator Face = (It->GetActorLocation() - Target).GetSafeNormal2D().Rotation();
+				const bool bOk = Hero->TeleportTo(Target + FVector(0, 0, 100.0), FRotator(0, Face.Yaw, 0));
+				PC->SetControlRotation(FRotator(-10.0, Face.Yaw, 0));
+				UE_LOG(LogOdysseyGameplay, Display, TEXT("Odyssey.Dev.Goto %s: %s at %s"), *It->GetName(), bOk ? TEXT("ok") : TEXT("blocked"), *Target.ToCompactString());
+				return;
+			}
+			UE_LOG(LogOdysseyGameplay, Display, TEXT("Odyssey.Dev.Goto: no actor named like '%s'"), *Args[0]);
+		}));
+#endif
+
 	FAutoConsoleCommandWithWorld CmdStatus(TEXT("Odyssey.Gameplay.Status"), TEXT("Log possession, input context, providers, camera and vehicle state"),
 		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 		{
@@ -121,9 +150,24 @@ namespace
 			UE_LOG(LogOdysseyGameplay, Display, TEXT("pawn %s, home %s, in vehicle %d, context %s, camera %s"), *GetNameSafe(PC->GetPawn()),
 				M ? *GetNameSafe(M->GetHomeCharacter()) : TEXT("-"), M && M->IsInVehicle() ? 1 : 0, R ? *OdysseyGameplay::ContextName(R->GetContext()) : TEXT("-"),
 				C ? *C->GetActiveProfileId().ToString() : TEXT("-"));
+			if (const APawn* P = PC->GetPawn())
+			{
+				UE_LOG(LogOdysseyGameplay, Display, TEXT("  at %s  facing %s  view %s"), *P->GetActorLocation().ToCompactString(),
+					*P->GetActorRotation().ToCompactString(), *PC->GetControlRotation().ToCompactString());
+			}
 			if (R)
 			{
+				UE_LOG(LogOdysseyGameplay, Display, TEXT("  input mode %s -> %s, active source %s"), *UEnum::GetValueAsString(R->GetRequestedMode()),
+					*UEnum::GetValueAsString(R->GetEffectiveMode()), *UEnum::GetValueAsString(R->GetActiveSource()));
 				for (const FString& L : R->DescribeProviders()) UE_LOG(LogOdysseyGameplay, Display, TEXT("  %s"), *L);
+				if (const FOdysseyGyroProvider* G = R->GetGyro(); G && G->IsAvailable())
+				{
+					UE_LOG(LogOdysseyGameplay, Display, TEXT("  gyro %s"), *G->DescribeSample());
+				}
+				if (const FOdysseyCameraMotionProvider* CM = R->GetCameraMotion(); CM && CM->IsEnabled())
+				{
+					UE_LOG(LogOdysseyGameplay, Display, TEXT("  camera motion %s"), *CM->DescribeLastFrame());
+				}
 			}
 			if (const IOdysseyControllable* Ctl = Cast<IOdysseyControllable>(PC->GetPawn()))
 			{

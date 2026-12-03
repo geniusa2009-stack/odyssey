@@ -19,7 +19,8 @@ namespace
 	void Disc(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, FVector2f Centre, float R, FLinearColor Fill, FLinearColor Edge, float EdgeW)
 	{
 		const FSlateRoundedBoxBrush Brush(Fill, R, Edge, EdgeW);
-		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(R * 2.f, R * 2.f), FSlateLayoutTransform(Centre - FVector2f(R, R))), &Brush);
+		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(R * 2.f, R * 2.f), FSlateLayoutTransform(Centre - FVector2f(R, R))), &Brush,
+			ESlateDrawEffect::None, Fill);  // MakeBox ignores the brush tint (defaults to white): pass it
 	}
 
 	void CentredText(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, FVector2f Centre, const FString& Text, const FSlateFontInfo& Font, FLinearColor C)
@@ -328,7 +329,8 @@ int32 UOdysseyTouchControls::NativePaint(const FPaintArgs& Args, const FGeometry
 		const FVector2f C(Size.X * 0.5f, Min.Y + TS.Y);
 		const FSlateRoundedBoxBrush Chip(A(GraphiteC, 0.6f), TS.Y, A(IonC, 0.7f), 1.f);
 		const FVector2f Pad(S * 0.02f, S * 0.008f);
-		FSlateDrawElement::MakeBox(Out, LayerId, G.ToPaintGeometry(TS + Pad * 2.f, FSlateLayoutTransform(C - TS * 0.5f - Pad)), &Chip);
+		FSlateDrawElement::MakeBox(Out, LayerId, G.ToPaintGeometry(TS + Pad * 2.f, FSlateLayoutTransform(C - TS * 0.5f - Pad)), &Chip,
+			ESlateDrawEffect::None, Chip.TintColor.GetSpecifiedColor());
 		CentredText(Out, LayerId + 1, G, C, Status, F, A(WhiteC, 0.92f));
 	}
 	if (!Prompt.IsEmpty())

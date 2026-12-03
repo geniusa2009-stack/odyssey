@@ -308,7 +308,7 @@ void AOdysseyAircraft::AddHUDLines(FOdysseyHUDData& Out) const
 	else if (!bGrounded && GetAirspeedMs() < Definition->RotateSpeedMs) Out.Warnings.Add(TEXT("LOW AIRSPEED"));
 	if (!bGrounded && !bGearDown && AltitudeAGLm < 60.0 && Velocity.Z < 0.f) Out.Warnings.Add(TEXT("GEAR UP — TOO LOW"));
 	if (!bGrounded && AltitudeAGLm < 30.0 && Velocity.Z < -600.f) Out.Warnings.Add(TEXT("SINK RATE"));
-	if (!IsEngineRunning() && Power != EOdysseyPowerState::Starting && Power != EOdysseyPowerState::Damaged) Out.Warnings.Add(TEXT("ENGINE OFF — press I / ENGINE"));
+	if (!IsEngineRunning() && Power != EOdysseyPowerState::Starting && Power != EOdysseyPowerState::Damaged) Out.Warnings.Add(TEXT("ENGINE OFF — start the ENGINE"));
 }
 
 #undef LOCTEXT_NAMESPACE

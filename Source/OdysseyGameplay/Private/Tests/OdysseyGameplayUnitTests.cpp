@@ -215,6 +215,10 @@ bool FOdysseyGameplayUnitTest::RunTest(const FString& Parameters)
 		TArray<uint8> Flat;
 		Flat.Init(120, W * H);
 		TestFalse(TEXT("estimator refuses a textureless image"), E.Estimate(Flat, Flat, W, H, Shift, Conf));
+		// sensor mounting: a shift to the right in the frame is down on screen after a 90 deg clockwise turn
+		TestTrue(TEXT("frame rotation 90 maps +x to +y"), FOdysseyMotionEstimator::RotateShift(FVector2D(2, 0), 90).Equals(FVector2D(0, 2)));
+		TestTrue(TEXT("frame rotation 270 maps +x to -y"), FOdysseyMotionEstimator::RotateShift(FVector2D(2, 0), 270).Equals(FVector2D(0, -2)));
+		TestTrue(TEXT("frame rotation 180 reverses"), FOdysseyMotionEstimator::RotateShift(FVector2D(1, -3), 180).Equals(FVector2D(-1, 3)));
 	}
 
 	// --- bindings ---------------------------------------------------------------------------------

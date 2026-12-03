@@ -48,15 +48,15 @@ namespace
 	void Panel(FSlateWindowElementList& Out, int32 L, const FGeometry& G, FVector2f Pos, FVector2f Size, float Alpha = 0.55f, FLinearColor Edge = Ion)
 	{
 		const FSlateRoundedBoxBrush B(Al(Graphite, Alpha), 6.f, Al(Edge, 0.45f), 1.f);
-		FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(Size, FSlateLayoutTransform(Pos)), &B);
+		FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(Size, FSlateLayoutTransform(Pos)), &B, ESlateDrawEffect::None, B.TintColor.GetSpecifiedColor());
 	}
 
 	void Bar(FSlateWindowElementList& Out, int32 L, const FGeometry& G, FVector2f Pos, FVector2f Size, float Fill, FLinearColor C)
 	{
 		const FSlateRoundedBoxBrush Back(Al(White, 0.12f), 2.f);
 		const FSlateRoundedBoxBrush Front(C, 2.f);
-		FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(Size, FSlateLayoutTransform(Pos)), &Back);
-		FSlateDrawElement::MakeBox(Out, L + 1, G.ToPaintGeometry(FVector2f(Size.X * FMath::Clamp(Fill, 0.f, 1.f), Size.Y), FSlateLayoutTransform(Pos)), &Front);
+		FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(Size, FSlateLayoutTransform(Pos)), &Back, ESlateDrawEffect::None, Back.TintColor.GetSpecifiedColor());
+		FSlateDrawElement::MakeBox(Out, L + 1, G.ToPaintGeometry(FVector2f(Size.X * FMath::Clamp(Fill, 0.f, 1.f), Size.Y), FSlateLayoutTransform(Pos)), &Front, ESlateDrawEffect::None, Front.TintColor.GetSpecifiedColor());
 	}
 
 	FLinearColor AuthorityColor(EOdysseyControlAuthority A)
@@ -211,7 +211,7 @@ int32 UOdysseyGameplayHUD::NativePaint(const FPaintArgs& Args, const FGeometry& 
 			const FVector2f C(B.X + BS.X * 0.5f, B.Y + BS.Y + S * 0.10f);
 			const float R = S * 0.075f;
 			const FSlateRoundedBoxBrush Ring(Al(Graphite, 0.45f), R, Al(White, 0.5f), 1.f);
-			FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(FVector2f(R * 2.f, R * 2.f), FSlateLayoutTransform(C - FVector2f(R, R))), &Ring);
+			FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(FVector2f(R * 2.f, R * 2.f), FSlateLayoutTransform(C - FVector2f(R, R))), &Ring, ESlateDrawEffect::None, Ring.TintColor.GetSpecifiedColor());
 			const float Roll = FMath::DegreesToRadians(Data.Attitude.Roll);
 			const float PitchOff = FMath::Clamp((float)Data.Attitude.Pitch / 45.f, -1.f, 1.f) * R * 0.8f;
 			const FVector2f Dir(FMath::Cos(Roll), FMath::Sin(Roll));
@@ -223,10 +223,17 @@ int32 UOdysseyGameplayHUD::NativePaint(const FPaintArgs& Args, const FGeometry& 
 		}
 
 		// vehicle rows (right)
-		FVector2f RP(Size.X - M - S * 0.42f, S * 0.30f);
+		// The panel is as wide as its longest line (rocket rows such as "MAIN ENGINE BURNING" ran past a
+		// fixed width on a phone), at least 0.42 S.
+		float RW = S * 0.42f;
+		for (const FString& Line : Data.Lines)
+		{
+			RW = FMath::Max(RW, Measure(Line, Small).X + S * 0.02f);
+		}
+		FVector2f RP(Size.X - M - RW, S * 0.30f);
 		if (Data.Lines.Num() > 0)
 		{
-			Panel(Out, L, G, RP - FVector2f(S * 0.01f, S * 0.01f), FVector2f(S * 0.42f, S * 0.028f * Data.Lines.Num() + S * 0.02f));
+			Panel(Out, L, G, RP - FVector2f(S * 0.01f, S * 0.01f), FVector2f(RW, S * 0.028f * Data.Lines.Num() + S * 0.02f));
 			for (const FString& Line : Data.Lines)
 			{
 				Text(Out, L + 1, G, RP, Line, Small, White);

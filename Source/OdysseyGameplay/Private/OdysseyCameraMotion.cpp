@@ -1,5 +1,7 @@
 #include "OdysseyCameraMotion.h"
 
+#include "HAL/IConsoleManager.h"
+
 #if PLATFORM_ANDROID
 #include "AndroidPermissionCallbackProxy.h"
 #include "AndroidPermissionFunctionLibrary.h"
@@ -34,7 +36,18 @@ void FOdysseyMotionEstimator::Downsample(const TArray<uint8>& In, int32 W, int32
 	}
 }
 
-bool FOdysseyMotionEstimator::Estimate(const TArray<uint8>& Previous, const TArray<uint8>& Current, int32 W, int32 H, FVector2D& OutShift, float& OutConfidence) const
+FVector2D FOdysseyMotionEstimator::RotateShift(const FVector2D& S, int32 Degrees)
+{
+	switch (((Degrees % 360) + 360) % 360)
+	{
+	case 90: return FVector2D(-S.Y, S.X);   // image coordinates: x right, y down
+	case 180: return FVector2D(-S.X, -S.Y);
+	case 270: return FVector2D(S.Y, -S.X);
+	default: return S;
+	}
+}
+
+bool FOdysseyMotionEstimator::Estimate(const TArray<uint8>& Previous, const TArray<uint8>& Current, int32 W, int32 H, FVector2D& OutShift, float& OutConfidence, float* OutVariance) const
 {
 	OutShift = FVector2D::ZeroVector;
 	OutConfidence = 0.f;
@@ -52,6 +65,10 @@ bool FOdysseyMotionEstimator::Estimate(const TArray<uint8>& Previous, const TArr
 	Mean /= A.Num();
 	for (uint8 V : A) Var += FMath::Square(V - Mean);
 	Var /= A.Num();
+	if (OutVariance)
+	{
+		*OutVariance = (float)Var;
+	}
 	if (Var < 20.0)
 	{
 		return false;
@@ -127,11 +144,12 @@ namespace
 	class FAndroidCameraPermission final : public IOdysseyCameraPermissionBackend
 	{
 	public:
+		virtual ~FAndroidCameraPermission() override { *State->bAlive = false; }
 		virtual EOdysseyCameraPermission GetStatus() const override
 		{
-			if (bRequesting) return EOdysseyCameraPermission::Requesting;
+			if (State->bRequesting) return EOdysseyCameraPermission::Requesting;
 			if (UAndroidPermissionFunctionLibrary::CheckPermission(CameraPermission)) return EOdysseyCameraPermission::Granted;
-			return bAsked ? EOdysseyCameraPermission::Denied : EOdysseyCameraPermission::Unknown;
+			return State->bAsked ? EOdysseyCameraPermission::Denied : EOdysseyCameraPermission::Unknown;
 		}
 		virtual void Request(TFunction<void(bool)> OnDone) override
 		{
@@ -140,26 +158,53 @@ namespace
 				if (OnDone) OnDone(true);
 				return;
 			}
-			bRequesting = true;
 			UAndroidPermissionCallbackProxy* Proxy = UAndroidPermissionFunctionLibrary::AcquirePermissions({CameraPermission});
 			if (!Proxy)
 			{
-				bRequesting = false;
-				bAsked = true;
+				State->bAsked = true;
 				if (OnDone) OnDone(false);
 				return;
 			}
-			Proxy->OnPermissionsGrantedDelegate.AddLambda([this, OnDone](const TArray<FString>& Perms, const TArray<bool>& Granted)
+			State->bRequesting = true;
+			// The proxy is one engine-wide object that outlives this backend (map changes recreate the
+			// router). The handler therefore holds only shared state, answers only for CAMERA, and is
+			// unbound after the first answer, so no stale handler survives into a later request.
+			// It must never unbind itself inside the broadcast: Remove() destroys the running lambda and
+			// its captures, and touching them afterwards crashed a Galaxy A55 (SIGBUS on freed memory)
+			// right after the player denied the permission. The removal runs in the game-thread task.
+			TSharedRef<FState> S = State;
+			TSharedRef<FDelegateHandle> Handle = MakeShared<FDelegateHandle>();
+			TSharedRef<bool> bAnswered = MakeShared<bool>(false);
+			TWeakObjectPtr<UAndroidPermissionCallbackProxy> WeakProxy(Proxy);
+			*Handle = Proxy->OnPermissionsGrantedDelegate.AddLambda([S, Handle, bAnswered, WeakProxy, OnDone](const TArray<FString>& Perms, const TArray<bool>& Granted)
 			{
-				bRequesting = false;
-				bAsked = true;
-				const bool bOk = Granted.Num() > 0 && Granted[0];
-				AsyncTask(ENamedThreads::GameThread, [OnDone, bOk]() { if (OnDone) OnDone(bOk); });
+				const int32 Index = Perms.IndexOfByKey(CameraPermission);
+				if (Index == INDEX_NONE || *bAnswered)
+				{
+					return;  // someone else's permission request, or already answered
+				}
+				*bAnswered = true;
+				const bool bOk = Granted.IsValidIndex(Index) && Granted[Index];
+				AsyncTask(ENamedThreads::GameThread, [S, Handle, WeakProxy, OnDone, bOk]()
+				{
+					if (UAndroidPermissionCallbackProxy* P = WeakProxy.Get())
+					{
+						P->OnPermissionsGrantedDelegate.Remove(*Handle);
+					}
+					S->bRequesting = false;
+					S->bAsked = true;
+					if (*S->bAlive && OnDone) OnDone(bOk);
+				});
 			});
 		}
 	private:
-		bool bRequesting = false;
-		bool bAsked = false;
+		struct FState
+		{
+			bool bRequesting = false;
+			bool bAsked = false;
+			TSharedRef<bool> bAlive = MakeShared<bool>(true);
+		};
+		TSharedRef<FState> State = MakeShared<FState>();
 	};
 
 	// JNI bridge to OdysseyCameraMotion.java (OdysseyGameplay_UPL.xml): 160x120 front-camera luma.
@@ -204,10 +249,17 @@ namespace
 			W = 160;
 			H = 120;
 			InOutIndex = Index;
+			static jmethodID RotM = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID, "AndroidThunkJava_OdysseyCamMotionRotation", "()I", false);
+			if (RotM)
+			{
+				Rotation = (int32)FJavaWrapper::CallIntMethod(Env, FJavaWrapper::GameActivityThis, RotM);
+			}
 			return true;
 		}
+		virtual int32 GetRotationDegrees() const override { return Rotation; }
 	private:
 		bool bRunning = false;
+		int32 Rotation = 0;
 	};
 #endif
 }
@@ -244,6 +296,20 @@ FOdysseyCameraMotionProvider::~FOdysseyCameraMotionProvider()
 	StopCamera();
 }
 
+namespace
+{
+	TAutoConsoleVariable<int32> CVarCamMotionDebug(TEXT("odyssey.cammotion.debug"), 0,
+		TEXT("1: log camera-motion frames, shift, confidence, texture and look velocity four times a second (device testing)"));
+	TAutoConsoleVariable<int32> CVarCamMotionRotation(TEXT("odyssey.cammotion.rotation"), -1,
+		TEXT("-1: frame rotation from the device (default); 0/90/180/270: override (device testing)"));
+}
+
+FString FOdysseyCameraMotionProvider::DescribeLastFrame() const
+{
+	return FString::Printf(TEXT("%d frames, rotation %d, shift %s px, confidence %.2f, texture %.0f, look %s deg/frame"), FramesProcessed, LastRotation,
+		*LastShift.ToString(), LastConfidence, LastVariance, *Velocity.ToString());
+}
+
 FString FOdysseyCameraMotionProvider::GetStatus() const
 {
 	if (IsUnsupported()) return TEXT("camera motion not supported on this device");
@@ -254,7 +320,7 @@ FString FOdysseyCameraMotionProvider::GetStatus() const
 	case EOdysseyCameraPermission::Denied: return TEXT("camera permission denied");
 	default: break;
 	}
-	return bActive ? TEXT("active (on-device)") : TEXT("starting");
+	return bActive ? FString::Printf(TEXT("active (on-device), %d frames"), FramesProcessed) : TEXT("starting");
 }
 
 void FOdysseyCameraMotionProvider::SetEnabled(bool bEnable)
@@ -342,16 +408,25 @@ bool FOdysseyCameraMotionProvider::Poll(float Dt, const FOdysseyInputTuning& T, 
 		{
 			FVector2D Shift;
 			float Conf = 0.f;
-			if (Estimator.Estimate(Prev, Cur, W, H, Shift, Conf) && Conf > 0.15f)
+			if (Estimator.Estimate(Prev, Cur, W, H, Shift, Conf, &LastVariance) && Conf > 0.15f)
 			{
-				// the scene moves opposite to the device / head: turn toward the motion
-				FVector2D Look(-Shift.X, Shift.Y);
-				Look = OdysseyGameplay::ApplyDeadZone(Look / Estimator.SearchRadius, T.DeadZone) * Estimator.SearchRadius;
+				// image axes -> screen axes (the sensor is mounted rotated, and landscape left / right differ)
+				const int32 Override = CVarCamMotionRotation.GetValueOnGameThread();
+				LastRotation = Override >= 0 ? Override : Source->GetRotationDegrees();
+				LastShift = FOdysseyMotionEstimator::RotateShift(Shift, LastRotation);
+				LastConfidence = Conf;
+				// Window model, like the gyro: the front camera faces the player, so when the phone turns
+				// right the camera's own view pans to its right and the image content moves left; tilting the
+				// top edge away points the front camera up and the content moves down (look down).
+				FVector2D Look(-LastShift.X, LastShift.Y);
+				// small dead zone: a slow, deliberate pan moves well under a pixel per frame at 40x30
+				Look = OdysseyGameplay::ApplyDeadZone(Look / Estimator.SearchRadius, T.DeadZone * 0.4f) * Estimator.SearchRadius;
 				const float A = FMath::Clamp(1.f - T.MotionSmoothing * 0.85f, 0.1f, 1.f);
 				Velocity = FMath::Lerp(Velocity, Look * DegreesPerPixel, A);
 			}
 			else
 			{
+				LastConfidence = Conf;
 				Velocity *= 0.5f;
 			}
 		}
@@ -359,5 +434,10 @@ bool FOdysseyCameraMotionProvider::Poll(float Dt, const FOdysseyInputTuning& T, 
 	}
 	// Velocity is degrees per camera frame (~30 Hz); scale to this game frame
 	Raw.SensorLookDeg += Velocity * (Dt * 30.f) * T.GyroSensitivity * (T.bInvertX ? -1.f : 1.f);
+	if (CVarCamMotionDebug.GetValueOnGameThread() != 0 && (DebugClock += Dt) >= 0.25f)
+	{
+		DebugClock = 0.f;
+		UE_LOG(LogOdysseyGameplay, Display, TEXT("camera motion: %s"), *DescribeLastFrame());
+	}
 	return Velocity.Size() > 0.2f;
 }

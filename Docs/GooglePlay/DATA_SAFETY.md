@@ -45,9 +45,15 @@ Only what the engine needs to run the game and reach the account service:
 | `WAKE_LOCK`, `MODIFY_AUDIO_SETTINGS` | Engine defaults |
 | `VIBRATE` | Haptics (Settings → Vibration) |
 | `CAMERA` | **Optional** camera gesture control. It is requested at runtime only after the player turns it on in Settings and picks the CAMERA MOTION mode. Camera hardware is declared `required="false"`. |
-| `com.android.vending.CHECK_LICENSE`, `com.android.vending.BILLING` | Added by the engine's Google Play packaging. ODYSSEY has no in-app purchases. Remove them (UPL `removePermission`) or justify them before submitting. |
-
 These permissions were measured in the 1.0.0-dev3 bundle manifest (`bundletool dump manifest`). Re-check on the release build before submitting.
+
+**Removed after dev3:** the engine's Google Play packaging also added `com.android.vending.CHECK_LICENSE` and `com.android.vending.BILLING`. ODYSSEY uses neither licensing nor in-app purchases, so both are now removed:
+- `Source/OdysseyCore/OdysseyAndroid_UPL.xml` has `removePermission` for each;
+- `Config/Android/AndroidEngine.ini` sets `[OnlineSubsystemGooglePlay.Store] bSupportsInAppPurchasing=False`.
+
+Confirm they are absent from the merged manifest of every new bundle.
+
+**Local files:** settings, guest progress and the account cache are saved in the app-specific directory `Android/data/com.odyssey.space/files` (`bUseExternalFilesDir=True`). That needs no storage permission and is deleted on uninstall. Before 1.0.0-dev5 these saves failed on Android 11+ because they targeted shared storage.
 
 **Camera in the Data safety form:**
 - Frames are processed on the device only: 160x120 greyscale, a single in-memory buffer.

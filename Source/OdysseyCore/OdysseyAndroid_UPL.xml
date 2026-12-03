@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ODYSSEY Android app fixes (all builds).
+
+  1. Manifest clean-up. ODYSSEY sells nothing in the app and does not use Play licensing (LVL), so the
+     two Play Store permissions UE's manifest generator adds are removed:
+       com.android.vending.CHECK_LICENSE  (added unconditionally by UEDeployAndroid)
+       com.android.vending.BILLING        (added when bSupportsInAppPurchasing; also off in AndroidEngine.ini)
+     Verify with bundletool dump manifest: neither may appear in the merged manifest.
+
+  2. Full screen after the notification shade / quick settings. UE restores immersive mode only in
+     onResume, with the deprecated setSystemUiVisibility. Pulling down the shade does not pause the
+     activity, so on a Galaxy A55 (Android 17) the status and navigation bars stayed on screen and the
+     navigation bar covered the right-hand touch buttons. The game now hides the bars again whenever it
+     regains window focus, with WindowInsetsController on Android 11+.
+-->
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+	<androidManifestUpdates>
+		<removePermission android:name="com.android.vending.CHECK_LICENSE"/>
+		<removePermission android:name="com.android.vending.BILLING"/>
+	</androidManifestUpdates>
+
+	<gameActivityClassAdditions>
+		<insert>
+	@Override
+	public void onWindowFocusChanged(boolean hasFocus)
+	{
+		super.onWindowFocusChanged(hasFocus);
+		if (hasFocus &amp;&amp; ShouldHideUI &amp;&amp; !isStandalone)
+		{
+			odysseyHideSystemBars();
+		}
+	}
+
+	private void odysseyHideSystemBars()
+	{
+		if (android.os.Build.VERSION.SDK_INT >= 30)
+		{
+			try
+			{
+				android.view.WindowInsetsController Controller = getWindow().getInsetsController();
+				if (Controller != null)
+				{
+					Controller.hide(android.view.WindowInsets.Type.statusBars() | android.view.WindowInsets.Type.navigationBars());
+					Controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+				}
+			}
+			catch (Exception e)
+			{
+				Log.debug("ODYSSEY: could not hide the system bars: " + e.toString());
+			}
+		}
+		else
+		{
+			restoreTransparentBars();
+		}
+	}
+		</insert>
+	</gameActivityClassAdditions>
+</root>

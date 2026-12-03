@@ -291,6 +291,14 @@ void UOdysseyInputRouter::RouteFrame(float Dt)
 	{
 		Cam->ApplyTuning(Tuning.bReducedMotion, Tuning.CameraSmoothing, Gyro && Gyro->IsAvailable());
 	}
+	// The gyro reports available only after its first sample, which arrives after the layout for the
+	// first context was built; rebuild when that changes so the CENTER (recentre) button appears.
+	const bool bGyroNow = Gyro && Gyro->IsAvailable();
+	if (bGyroNow != bLayoutHadGyro)
+	{
+		bLayoutHadGyro = bGyroNow;
+		bTouchLayoutDirty = true;
+	}
 	if (bTouchLayoutDirty)
 	{
 		BuildTouchLayout();
@@ -367,7 +375,8 @@ void UOdysseyInputRouter::BuildFrame(const FOdysseyRawInput& Raw, float Dt, FOdy
 		CamLook = (Pointer + Sensor + PadLook) * CamSens;
 		break;
 	case Ctx::Aircraft:
-		F.SetAxis(X::Pitch, Clamp1((Ax(X::Pitch) - Raw.Move.Y) * VS + (Raw.bTiltValid ? Raw.Tilt.Y : 0.f)));
+		// tilt is a virtual stick (top edge away = stick forward), so like the stick it pushes the nose down
+		F.SetAxis(X::Pitch, Clamp1((Ax(X::Pitch) - Raw.Move.Y) * VS - (Raw.bTiltValid ? Raw.Tilt.Y : 0.f)));
 		F.SetAxis(X::Roll, Clamp1((Ax(X::Roll) + Raw.Move.X) * VS + (Raw.bTiltValid ? Raw.Tilt.X : 0.f)));
 		F.SetAxis(X::Yaw, Clamp1(Ax(X::Yaw) * VS));
 		F.SetAxis(X::Throttle, Clamp1(Ax(X::Throttle)));
@@ -641,8 +650,9 @@ void UOdysseyInputRouter::BuildTouchLayout()
 		bLook = false;
 		Bs.Add(Btn(TEXT("thr_up"), TEXT("THR +"), BR, FVector2f(-0.07f, -0.31f), 0.052f, true, true));
 		Bs.Add(Btn(TEXT("thr_down"), TEXT("THR -"), BR, FVector2f(-0.07f, -0.13f), 0.052f, false, true));
-		Bs.Add(Btn(TEXT("roll_l"), TEXT("< ROLL"), BR, FVector2f(-0.20f, -0.40f), 0.042f, false, true));
-		Bs.Add(Btn(TEXT("roll_r"), TEXT("ROLL >"), BR, FVector2f(-0.07f, -0.47f), 0.042f, false, true));
+		// roll pair in a row beside THR +, below the vehicle panel (which grows to 8 lines in flight)
+		Bs.Add(Btn(TEXT("roll_l"), TEXT("< ROLL"), BR, FVector2f(-0.30f, -0.31f), 0.042f, false, true));
+		Bs.Add(Btn(TEXT("roll_r"), TEXT("ROLL >"), BR, FVector2f(-0.19f, -0.31f), 0.042f, false, true));
 		Bs.Add(Btn(TEXT("systems"), TEXT("SYS"), TR, FVector2f(-0.36f, 0.07f), 0.045f));
 		Bs.Add(Btn(TEXT("engine"), TEXT("IGN"), TR, FVector2f(-0.46f, 0.07f), 0.045f, true));
 		Bs.Add(Btn(TEXT("auto"), TEXT("AUTO"), TR, FVector2f(-0.56f, 0.07f), 0.045f));
@@ -737,9 +747,11 @@ TArray<FString> UOdysseyInputRouter::DescribeProviders() const
 
 FString UOdysseyInputRouter::GetControlHint() const
 {
-	if (TouchWidget && ActiveSource == EOdysseyInputSource::Touch)
+	// On a touch screen the buttons are their own labels. Keyboard hints appear only once a keyboard or
+	// gamepad is actually used (on a phone the source is None until the first touch).
+	if (TouchWidget && ActiveSource != EOdysseyInputSource::KeyboardMouse && ActiveSource != EOdysseyInputSource::Gamepad)
 	{
-		return FString();  // the touch buttons are their own labels
+		return FString();
 	}
 	const Ctx C = Context;
 	switch (C)
