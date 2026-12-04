@@ -47,6 +47,7 @@ Touch: a left stick plus context buttons. `UOdysseyInputRouter` builds the butto
 * **Aircraft (Skylark):** engine, taxi, take-off at Vr, retractable gear, flaps, stall at the critical angle of attack. Flight assist adds envelope protection and an auto-level wing leveller. Touchdown records the impact speed, and too hard a touchdown damages it. Exit only when stopped.
 * **Rocket / lander (LV-2):** systems self-test, then main engine and RCS. Control modes:
   * **AUTO** (autopilot): ascent, hold, and landing guidance with deorbit, flip, descent, terminal and touchdown phases.
+    Engaging AUTO picks *hold* (engine off, attitude hold) only inside the orbit band. On the pad or lower in flight it keeps flying the *ascent*, so cycling MODE through AUTOPILOT at low altitude never cuts the engine.
   * **ASSISTED:** rate command with an attitude hold.
   * **MANUAL:** RCS torques persist until countered.
 
@@ -98,6 +99,10 @@ Tilt is a virtual stick:
 Camera motion turns the image shift into look:
 - The shift is first rotated by the camera frame's rotation relative to the display (`AndroidThunkJava_OdysseyCamMotionRotation`). That rotation comes from the sensor orientation, the lens facing and the display rotation.
 - Panning the phone right looks right.
+
+## Play area
+
+The surface plain in front of the station (`AOdysseySurfaceComplex`, slab `Ground`) is 40 km long and 40 km wide. It starts 100 m behind the gate. A rover, an aircraft on a long straight flight or a lander on a landing approach stays over ground. On a Galaxy A55 the earlier 4 × 4 km plain let an aircraft and a lander fall off its edge.
 
 ## Mobile lighting
 

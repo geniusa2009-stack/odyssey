@@ -86,7 +86,10 @@ void AOdysseySurfaceComplex::Build()
 	const double RunwayLen = FMath::Max(400.0, (double)S->RunwayLengthM) * 100.0;
 
 	// --- ground: regolith plain east of the hangar (top 25 cm below the station floors) -------------
-	Slab(TEXT("Ground"), FVector(G.X + 195000.0, 0, -75), FVector(410000, 400000, 100), Regolith);  // 4.1 x 4 km, from 100 m behind the gate (under the station floor): room for aircraft circuits
+	// 40 km out and 40 km wide, from 100 m behind the gate (under the station floor). It was 4.1 x 4 km:
+	// on a Galaxy A55 an aircraft flown straight out for two minutes left the plain and fell into the
+	// void, and a rover could drive off the sides.
+	Slab(TEXT("Ground"), FVector(G.X - 10000.0 + 2005000.0, 0, -75), FVector(4010000, 4000000, 100), Regolith);
 	// --- apron, taxiway to the pad, runway (tops at z = 0, flush with the hangar floor) -------------
 	Slab(TEXT("Apron"), FVector(G.X + 6000.0, 0, -12.5), FVector(12000, 12000, 25), Concrete);
 	RunwayStart = FVector(G.X + 12000.0, 0, 0);

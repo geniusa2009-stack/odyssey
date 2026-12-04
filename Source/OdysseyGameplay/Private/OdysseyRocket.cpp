@@ -47,7 +47,10 @@ void AOdysseyRocket::HandleAuthority(EOdysseyControlAuthority Previous, EOdyssey
 	}
 	if (Current == EOdysseyControlAuthority::Autopilot && Program == EOdysseyRocketProgram::None)
 	{
-		Program = bGrounded ? EOdysseyRocketProgram::Ascent : EOdysseyRocketProgram::Hold;
+		// Hold (engine off, attitude hold) is only safe in the orbit band. Engaged lower in flight (for
+		// example the MODE button cycling ASSISTED -> AUTOPILOT -> MANUAL at 100 m), it cut the engine and
+		// the lander fell onto the pad (seen on a Galaxy A55), so below the band it keeps flying the ascent.
+		Program = (bGrounded || GetAltitudeM() < Definition->SpaceAltitudeM) ? EOdysseyRocketProgram::Ascent : EOdysseyRocketProgram::Hold;
 		HoldAttitude = GetActorQuat();
 	}
 	bHoldValid = false;

@@ -8,6 +8,7 @@
 #include "Android/AndroidApplication.h"
 #include "Android/AndroidJNI.h"
 #include "Async/Async.h"
+#include "HAL/PlatformTime.h"
 #endif
 
 // ------------------------------------------------------------------------------------------------
@@ -148,12 +149,12 @@ namespace
 		virtual EOdysseyCameraPermission GetStatus() const override
 		{
 			if (State->bRequesting) return EOdysseyCameraPermission::Requesting;
-			if (UAndroidPermissionFunctionLibrary::CheckPermission(CameraPermission)) return EOdysseyCameraPermission::Granted;
+			if (IsGranted()) return EOdysseyCameraPermission::Granted;
 			return State->bAsked ? EOdysseyCameraPermission::Denied : EOdysseyCameraPermission::Unknown;
 		}
 		virtual void Request(TFunction<void(bool)> OnDone) override
 		{
-			if (UAndroidPermissionFunctionLibrary::CheckPermission(CameraPermission))
+			if (IsGranted(true))
 			{
 				if (OnDone) OnDone(true);
 				return;
@@ -193,15 +194,33 @@ namespace
 					}
 					S->bRequesting = false;
 					S->bAsked = true;
+					S->bGranted = bOk;
 					if (*S->bAlive && OnDone) OnDone(bOk);
 				});
 			});
 		}
 	private:
+		// The permission is polled every frame. CheckPermission is a JNI call that also writes a log line,
+		// about 100 a second on a Galaxy A55 in CAMERA MOTION mode. So the answer is cached: once granted it
+		// stays granted (Android kills the app when the player revokes it), and a missing grant is
+		// re-checked at most once a second (the player may grant it in system settings meanwhile).
+		bool IsGranted(bool bForce = false) const
+		{
+			if (State->bGranted) return true;
+			const double Now = FPlatformTime::Seconds();
+			if (bForce || Now - State->LastCheckSeconds >= 1.0)
+			{
+				State->LastCheckSeconds = Now;
+				State->bGranted = UAndroidPermissionFunctionLibrary::CheckPermission(CameraPermission);
+			}
+			return State->bGranted;
+		}
 		struct FState
 		{
 			bool bRequesting = false;
 			bool bAsked = false;
+			bool bGranted = false;
+			double LastCheckSeconds = -1000.0;
 			TSharedRef<bool> bAlive = MakeShared<bool>(true);
 		};
 		TSharedRef<FState> State = MakeShared<FState>();
