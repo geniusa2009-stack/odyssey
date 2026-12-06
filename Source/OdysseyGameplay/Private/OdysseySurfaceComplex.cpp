@@ -1,4 +1,5 @@
 #include "OdysseySurfaceComplex.h"
+#include "OdysseyExplorer.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -223,8 +224,8 @@ void AOdysseySurfaceComplex::Build()
 	Rover = W->SpawnActor<AOdysseyRover>(G + FVector(3000, -3500, Ride(AOdysseyRover::StaticClass())), FRotator(0, 0, 0), P);
 	P.Name = TEXT("Aircraft_Skylark");
 	Aircraft = W->SpawnActor<AOdysseyAircraft>(G + FVector(9000, 0, Ride(AOdysseyAircraft::StaticClass())), FRotator(0, 0, 0), P);
-	P.Name = TEXT("Lander_LV2");
-	Rocket = W->SpawnActor<AOdysseyRocket>(PadLocation + FVector(0, 0, Ride(AOdysseyRocket::StaticClass())), FRotator(90.f, 0.f, 0.f), P);
+	P.Name = TEXT("Odyssey_Explorer");
+	Rocket = W->SpawnActor<AOdysseyExplorer>(PadLocation + FVector(0, 0, Ride(AOdysseyExplorer::StaticClass())), FRotator(90.f, 0.f, 0.f), P);
 	if (Rocket)
 	{
 		Rocket->LandingTarget = PadLocation;

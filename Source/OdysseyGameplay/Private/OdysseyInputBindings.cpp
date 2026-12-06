@@ -121,6 +121,8 @@ void UOdysseyInputBindings::DefaultBindings(TArray<FOdysseyActionKey>& Acts, TAr
 	Act(Acts, C::Rocket, A::AutopilotToggle, EKeys::R);
 	Act(Acts, C::Rocket, A::StabilizeToggle, EKeys::T);
 	Act(Acts, C::Rocket, A::SystemsToggle, EKeys::O);
+	Act(Acts, C::Rocket, A::Interact, EKeys::LeftMouseButton);
+	Act(Acts, C::Rocket, A::Interact, EKeys::Gamepad_FaceButton_Bottom);
 	Act(Acts, C::Rocket, A::EngineToggle, EKeys::I);
 	Act(Acts, C::Rocket, A::GearToggle, EKeys::G);
 	Act(Acts, C::Rocket, A::LandingAssist, EKeys::L);

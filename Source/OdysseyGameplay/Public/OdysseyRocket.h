@@ -69,7 +69,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Odyssey|Rocket") bool PowerUpSystems(FText& OutReason);
 	UFUNCTION(BlueprintCallable, Category = "Odyssey|Rocket") void PowerDownSystems();
-	UFUNCTION(BlueprintCallable, Category = "Odyssey|Rocket") bool Ignite(FText& OutReason);
+	UFUNCTION(BlueprintCallable, Category = "Odyssey|Rocket") virtual bool Ignite(FText& OutReason);
 	UFUNCTION(BlueprintCallable, Category = "Odyssey|Rocket") void ShutdownMainEngine();
 	UFUNCTION(BlueprintCallable, Category = "Odyssey|Rocket") bool StartProgram(EOdysseyRocketProgram NewProgram);
 	// Where LANDING guides to (defaults to the launch pad).

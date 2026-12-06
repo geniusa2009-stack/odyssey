@@ -1,4 +1,5 @@
 #include "OdysseyPossessionManager.h"
+#include "OdysseyExplorer.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
@@ -373,6 +374,10 @@ bool UOdysseyPossessionManager::IsSpotFree(const FVector& Loc, const AActor* Ign
 
 bool UOdysseyPossessionManager::FindExit(APawn* InVehicle, FTransform& Out) const
 {
+	if (const AOdysseyExplorer* Explorer = Cast<AOdysseyExplorer>(InVehicle))
+	{
+		return Explorer->FindCabinExit(Home.Get(), Out);
+	}
 	const IOdysseyControllable* C = Cast<IOdysseyControllable>(InVehicle);
 	TArray<FTransform> Candidates;
 	if (C)

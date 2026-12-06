@@ -1,0 +1,42 @@
+[
+  {
+    "lod": 0,
+    "rigid_meshes": 47,
+    "triangles": 55477,
+    "material_sections": 150,
+    "materials": 15,
+    "embedded_images": 0,
+    "triangles_below_1e-12_square_metres": 0,
+    "sha256": "8a3ebd3dc40efadb2c93fe6618ad84fb86fc347a67ed6f5bee1b2ceff36631fe"
+  },
+  {
+    "lod": 1,
+    "rigid_meshes": 47,
+    "triangles": 42109,
+    "material_sections": 150,
+    "materials": 15,
+    "embedded_images": 0,
+    "triangles_below_1e-12_square_metres": 0,
+    "sha256": "bb9af72c539995dc508336155bf07d741fd2a160f1f00e2396a24d810d8f56b8"
+  },
+  {
+    "lod": 2,
+    "rigid_meshes": 47,
+    "triangles": 21865,
+    "material_sections": 47,
+    "materials": 2,
+    "embedded_images": 3,
+    "triangles_below_1e-12_square_metres": 0,
+    "sha256": "3e4363bb88522b7b0dbd7215fdc83fbf82d105d43394476aba95f6727b3a3e72"
+  },
+  {
+    "lod": 3,
+    "rigid_meshes": 47,
+    "triangles": 15424,
+    "material_sections": 47,
+    "materials": 2,
+    "embedded_images": 3,
+    "triangles_below_1e-12_square_metres": 0,
+    "sha256": "35eb3f3aeb3a36bcb7e69f145fde6b7eaa19edd1f29143d0d59faf4eaa796df6"
+  }
+]

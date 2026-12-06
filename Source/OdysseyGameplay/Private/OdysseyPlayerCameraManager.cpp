@@ -1,4 +1,5 @@
 #include "OdysseyPlayerCameraManager.h"
+#include "OdysseyExplorer.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -103,7 +104,7 @@ void AOdysseyPlayerCameraManager::SelectFor(APawn* Target, const IOdysseyControl
 		UE_LOG(LogOdysseyGameplay, Warning, TEXT("camera: %s publishes no profiles — using the fallback chase camera"), *GetNameSafe(Target));
 	}
 	ActiveIndex = 0;
-	if (const FName* Chosen = ChosenByContext.Find(C ? C->GetControlContext() : EOdysseyControlContext::None))
+	if (const FName* Chosen = ChosenByContext.Find(C ? C->GetControlContext() : EOdysseyControlContext::None); Chosen && !Cast<AOdysseyExplorer>(Target))
 	{
 		for (int32 i = 0; i < L.Num(); ++i)
 		{

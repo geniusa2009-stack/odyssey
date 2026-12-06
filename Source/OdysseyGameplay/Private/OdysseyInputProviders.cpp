@@ -128,6 +128,10 @@ bool FOdysseyGamepadProvider::Poll(float Dt, const FOdysseyInputTuning& T, EOdys
 	{
 		Raw.bRun = true;
 	}
+	if (Context == EOdysseyControlContext::Rocket && P->IsInputKeyDown(EKeys::Gamepad_LeftThumbstick))
+	{
+		Raw.bFreeLook = true;
+	}
 	if (bActive)
 	{
 		bConnected = true;  // input proves a controller is present even without a connection event
@@ -170,6 +174,10 @@ bool FOdysseyTouchProvider::Poll(float Dt, const FOdysseyInputTuning& T, EOdysse
 	Raw.Stick2 += R;
 	// the widget reports controller units with y = pitch down (invert / scale applied by the router)
 	Raw.PointerLookDeg += FVector2D(Look.X, -Look.Y);
+	if (Context == EOdysseyControlContext::Rocket && !Look.IsNearlyZero())
+	{
+		Raw.bFreeLook = true;
+	}
 	auto Held = [W](const TCHAR* Id) { return W->IsButtonHeld(FName(Id)) ? 1.f : 0.f; };
 	const float ThrUp = Held(TEXT("thr_up")), ThrDown = Held(TEXT("thr_down"));
 	Raw.AddAxis(EOdysseyVehicleAxis::Throttle, ThrUp - ThrDown);

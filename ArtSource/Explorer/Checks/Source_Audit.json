@@ -1,0 +1,137 @@
+{
+  "Exterior": {
+    "file": "Meshy_AI_First_Odyssey_Spacecraft_20261204_texture.glb",
+    "sha256": "290d77e7839d3db850e3345ed53d068b1ffa404a29f664917fe21a225b279471",
+    "images": {
+      "Image_0": [
+        2048,
+        2048
+      ],
+      "Image_1": [
+        2048,
+        2048
+      ],
+      "Image_2": [
+        2048,
+        2048
+      ]
+    },
+    "meshes": [
+      {
+        "object": "Mesh_0",
+        "vertices": 380924,
+        "faces": 571008,
+        "bounds_xyz_blender": [
+          [
+            -0.85432,
+            -0.70174,
+            -0.95161
+          ],
+          [
+            0.85008,
+            0.70541,
+            0.94838
+          ]
+        ],
+        "uv_layers": [
+          "UVMap"
+        ],
+        "material_slots": 1,
+        "seam_or_coincident_vertices_at_1e_6": 96422,
+        "boundary_edges_after_weld": 0,
+        "edges_with_more_than_two_faces_after_weld": 0,
+        "faces_below_area_1e_13_after_weld": 0
+      }
+    ]
+  },
+  "Airlock": {
+    "file": "Meshy_AI_Odyssey_Airlock_Corridor_20261204_texture.glb",
+    "sha256": "ec3d724e7b58d0a1644147f0497c77c39acafeb3983fc5db40c509eca77a18aa",
+    "images": {
+      "Image_0": [
+        2048,
+        2048
+      ],
+      "Image_1": [
+        2048,
+        2048
+      ],
+      "Image_2": [
+        2048,
+        2048
+      ]
+    },
+    "meshes": [
+      {
+        "object": "Mesh_0",
+        "vertices": 223876,
+        "faces": 362612,
+        "bounds_xyz_blender": [
+          [
+            -0.95244,
+            -0.45208,
+            -0.50533
+          ],
+          [
+            0.94845,
+            0.45573,
+            0.49968
+          ]
+        ],
+        "uv_layers": [
+          "UVMap"
+        ],
+        "material_slots": 1,
+        "seam_or_coincident_vertices_at_1e_6": 42710,
+        "boundary_edges_after_weld": 0,
+        "edges_with_more_than_two_faces_after_weld": 0,
+        "faces_below_area_1e_13_after_weld": 0
+      }
+    ]
+  },
+  "Bridge": {
+    "file": "Meshy_AI_Stellar_Command_Bridge_20261204_texture.glb",
+    "sha256": "a88a6b7c88e887bbdcda1e11fc2c7ab2893f68f89b8af2273ff42cdac3432524",
+    "images": {
+      "Image_0": [
+        2048,
+        2048
+      ],
+      "Image_1": [
+        2048,
+        2048
+      ],
+      "Image_2": [
+        2048,
+        2048
+      ]
+    },
+    "meshes": [
+      {
+        "object": "Mesh_0",
+        "vertices": 492279,
+        "faces": 790640,
+        "bounds_xyz_blender": [
+          [
+            -0.95272,
+            -0.63207,
+            -0.69786
+          ],
+          [
+            0.94793,
+            0.63426,
+            0.69375
+          ]
+        ],
+        "uv_layers": [
+          "UVMap"
+        ],
+        "material_slots": 1,
+        "seam_or_coincident_vertices_at_1e_6": 97321,
+        "boundary_edges_after_weld": 0,
+        "edges_with_more_than_two_faces_after_weld": 0,
+        "faces_below_area_1e_13_after_weld": 0
+      }
+    ]
+  }
+}

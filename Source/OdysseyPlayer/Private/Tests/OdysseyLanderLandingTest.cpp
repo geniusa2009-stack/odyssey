@@ -105,6 +105,8 @@ struct FRun
 			return false;
 		}
 		case EPhase::Board:
+			// This regression starts aboard. ExplorerTraversal covers the ground-to-seat route.
+			Hero->SetActorLocation(Lander()->GetInteractionLocation());
 			if (!PC->Possession->EnterVehicle(Lander(), Reason)) return Fail(FString::Printf(TEXT("could not board the lander: %s"), *Reason.ToString()));
 			Go(EPhase::PowerUp);
 			return false;

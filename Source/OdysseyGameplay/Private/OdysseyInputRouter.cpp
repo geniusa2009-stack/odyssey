@@ -388,7 +388,7 @@ void UOdysseyInputRouter::BuildFrame(const FOdysseyRawInput& Raw, float Dt, FOdy
 		// mouse = self-centring attitude stick unless free-look (RMB) sends it to the camera
 		if (Raw.bFreeLook)
 		{
-			CamLook = (Pointer + Sensor) * CamSens;
+			CamLook = (Pointer + Sensor + PadLook) * CamSens;
 		}
 		else
 		{
@@ -397,8 +397,9 @@ void UOdysseyInputRouter::BuildFrame(const FOdysseyRawInput& Raw, float Dt, FOdy
 		}
 		MouseStick = FVector2D(Clamp1(MouseStick.X), Clamp1(MouseStick.Y)) * FMath::Exp(-3.f * Dt);
 		const FVector2D Tilt = Raw.bTiltValid ? Raw.Tilt : FVector2D::ZeroVector;
-		F.SetAxis(X::Pitch, Clamp1((Ax(X::Pitch) + Raw.Stick2.Y * IY + MouseStick.Y) * VS + Tilt.Y));
-		F.SetAxis(X::Yaw, Clamp1((Ax(X::Yaw) + Raw.Stick2.X * IX + MouseStick.X) * VS + Tilt.X));
+		const FVector2D AttitudeStick = Raw.bFreeLook ? FVector2D::ZeroVector : Raw.Stick2;
+		F.SetAxis(X::Pitch, Clamp1((Ax(X::Pitch) + AttitudeStick.Y * IY + MouseStick.Y) * VS + Tilt.Y));
+		F.SetAxis(X::Yaw, Clamp1((Ax(X::Yaw) + AttitudeStick.X * IX + MouseStick.X) * VS + Tilt.X));
 		F.SetAxis(X::Roll, Clamp1(Ax(X::Roll) * VS));
 		F.SetAxis(X::Throttle, Clamp1(Ax(X::Throttle)));
 		F.SetAxis(X::Strafe, Clamp1(Ax(X::Strafe) + Raw.Move.X));
@@ -647,7 +648,8 @@ void UOdysseyInputRouter::BuildTouchLayout()
 		LeftLabel = TEXT("RCS TRANSLATE");
 		RightLabel = TEXT("PITCH / YAW");
 		bRight = true;
-		bLook = false;
+		bLook = true;
+		Bs.Add(Btn(TEXT("use"), TEXT("USE"), TR, FVector2f(-0.26f, 0.19f), 0.045f));
 		Bs.Add(Btn(TEXT("thr_up"), TEXT("THR +"), BR, FVector2f(-0.07f, -0.31f), 0.052f, true, true));
 		Bs.Add(Btn(TEXT("thr_down"), TEXT("THR -"), BR, FVector2f(-0.07f, -0.13f), 0.052f, false, true));
 		// roll pair in a row beside THR +, below the vehicle panel (which grows to 8 lines in flight)
