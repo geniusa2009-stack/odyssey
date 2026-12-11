@@ -41,6 +41,7 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Surface") bool bMobileOutdoorExposure = true;
 	UPROPERTY(EditAnywhere, Config, Category = "Surface") float MobileOutdoorExposureBias = -2.5f;
 	UPROPERTY(EditAnywhere, Config, Category = "Surface") float RunwayLengthM = 1400.f;
+	UPROPERTY(EditAnywhere, Config, Category = "Surface", meta = (ClampMin="1", ClampMax="4")) int32 ExplorerGeneration = 1;
 
 	static const UOdysseyGameplaySettings* Get() { return GetDefault<UOdysseyGameplaySettings>(); }
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }

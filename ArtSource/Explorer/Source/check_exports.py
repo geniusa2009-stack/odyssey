@@ -5,7 +5,7 @@ import math
 import struct
 from pathlib import Path
 
-art=Path(__file__).resolve().parents[1]
+art=globals().get("art_root",Path(__file__).resolve().parents[1])
 manifest=json.loads((art/"Exports/Explorer_Assembly.json").read_text())
 def read_accessor(doc,binary,index):
     a=doc["accessors"][index]

@@ -1,0 +1,848 @@
+{
+  "PressureVessel": {
+    "source_sha256": "5455f51bba2f702d523b8240ebfd6fcef12b1cbe3639cf2cb4965f3e2cb8f616",
+    "bounds_error_cm": 0.001,
+    "convex": 322,
+    "triangles": [
+      6236,
+      4836,
+      3436,
+      2036
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ServicePanels": {
+    "source_sha256": "8cddba7ddd82a734854342fd9c723636fd1b7711815e52f49ae33b1d5ec81564",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      10793,
+      8777,
+      5275,
+      3012
+    ],
+    "sections": [
+      6,
+      6,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "CanopyFrames": {
+    "source_sha256": "0be8b55e6353ab83a989b63ecf61fd03be804e0a76caf44f1cbfa9839de3b3f4",
+    "bounds_error_cm": 0.001,
+    "convex": 0,
+    "triangles": [
+      888,
+      808,
+      284,
+      204
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "PressureWindows": {
+    "source_sha256": "0e54400bb690f7316b75aa8dfe6a5dfb3694cc8e694c6b6d764900f15c245541",
+    "bounds_error_cm": 0.0,
+    "convex": 10,
+    "triangles": [
+      180,
+      140,
+      100,
+      60
+    ],
+    "sections": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "BearingCarriers": {
+    "source_sha256": "40c42f49752aacef52d92e2655e250018f2124da394d6f6c1af45d61be9dbe51",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      1024,
+      832,
+      320,
+      256
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "PositionLights": {
+    "source_sha256": "c091d98d1226263c6a557ce3395076f262c29a8994cc7ae984a551d099bbba36",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      704,
+      704,
+      192,
+      192
+    ],
+    "sections": [
+      4,
+      4,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "PressureDeck": {
+    "source_sha256": "58a77759366f373938cc762189ce18cc4c063d4653b536e8a4c2a02828a2264f",
+    "bounds_error_cm": 0.0,
+    "convex": 2,
+    "triangles": [
+      1232,
+      1120,
+      288,
+      104
+    ],
+    "sections": [
+      4,
+      4,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ThrustFrame": {
+    "source_sha256": "938b75410fed52c592945b06a381ebba019fcbdfe5c882302651ad75661bcf5d",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      3076,
+      2116,
+      1284,
+      964
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "MainEngine1": {
+    "source_sha256": "039045267c3c113a89c5c5a8effe818e54cf4c6d7223d153215e25c976aecb6f",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      1852,
+      1156,
+      692,
+      460
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "MainEngine2": {
+    "source_sha256": "f401b3a069dbc3f952e2639c275c6f52282b8792e72952ee199ceca1926cc15a",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      1852,
+      1156,
+      692,
+      460
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "MainEngine3": {
+    "source_sha256": "8bd5c6500d3abf3d8e5c9b5dc162d7d88fe6a8885a096b14cde4221869fb8c00",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      1852,
+      1156,
+      692,
+      460
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "LandingLeg1": {
+    "source_sha256": "3cbf514b2c615e5e444bd734ab7f339a7c512e5440f2d117df15357e37f03b20",
+    "bounds_error_cm": 0.0,
+    "convex": 1,
+    "triangles": [
+      988,
+      748,
+      364,
+      284
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "LandingLeg2": {
+    "source_sha256": "d064cc2d55492c171f9ed3a22bf4b2fe32367ab5710f5d40b8f8bcb47035de5f",
+    "bounds_error_cm": 0.0,
+    "convex": 1,
+    "triangles": [
+      988,
+      748,
+      364,
+      284
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "LandingLeg3": {
+    "source_sha256": "b44fd2e76276df014a7f6a582c42ceb5ab48e2770ae5883bb4e89fb418fdc177",
+    "bounds_error_cm": 0.0,
+    "convex": 1,
+    "triangles": [
+      988,
+      748,
+      364,
+      284
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "LandingLeg4": {
+    "source_sha256": "c9504ff504efb9835a13db26c61f4daa93853fd1f7cbdfcc95c41f6c8fe6ced9",
+    "bounds_error_cm": 0.0,
+    "convex": 1,
+    "triangles": [
+      988,
+      748,
+      364,
+      284
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "RCSManifolds": {
+    "source_sha256": "128a6268992f7d1e78b92216613df6da900efcb8068eaaf99795e580b3baea96",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      10176,
+      6720,
+      4416,
+      3264
+    ],
+    "sections": [
+      4,
+      4,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "AirlockLiner": {
+    "source_sha256": "543e3948d4795239f188adcfcfde6c0ccc50ecaaa68712c7716d2e08aa673372",
+    "bounds_error_cm": 0.0,
+    "convex": 6,
+    "triangles": [
+      1370,
+      1370,
+      288,
+      192
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "HatchFrame": {
+    "source_sha256": "d7f09a9faecf9ec9c6f9f182893e5db5fede9986f6111541be7d5ce4c392f3d3",
+    "bounds_error_cm": 0.0,
+    "convex": 4,
+    "triangles": [
+      972,
+      972,
+      396,
+      396
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "EntryHatch": {
+    "source_sha256": "b035e317b1069779b2967a64b61bc77bd5c090f42ff41265faa9605200fbf8a9",
+    "bounds_error_cm": 0.0,
+    "convex": 1,
+    "triangles": [
+      1243,
+      1243,
+      558,
+      288
+    ],
+    "sections": [
+      4,
+      4,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "InnerDoorPort": {
+    "source_sha256": "38f5988f597be7404227b56a9cb85f88eec4f017e7c5b602386ddb71fe483e08",
+    "bounds_error_cm": 0.0,
+    "convex": 1,
+    "triangles": [
+      88,
+      88,
+      24,
+      24
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "InnerDoorStarboard": {
+    "source_sha256": "c8caafad5e0a5cec6a22df89515734dbeb5b8a20bf77ff3cbfda2191fe3f263c",
+    "bounds_error_cm": 0.0,
+    "convex": 1,
+    "triangles": [
+      88,
+      88,
+      24,
+      24
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "BoardingMast": {
+    "source_sha256": "f12400d3a8eb8f6170c08ad0af07eb8470a7659e6e598f7152398e6cc7539836",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      264,
+      264,
+      72,
+      72
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "BoardingLift": {
+    "source_sha256": "f55994b4d44e468438a1a1b19f7f9f103e1e0f0652fbbb819fe07439d22f68ec",
+    "bounds_error_cm": 0.0,
+    "convex": 5,
+    "triangles": [
+      728,
+      728,
+      284,
+      284
+    ],
+    "sections": [
+      4,
+      4,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "SystemsLockers": {
+    "source_sha256": "b512b36cd3e90cfd49f1cecbbf521d839b5c4989011377c8345914e20b52f6d4",
+    "bounds_error_cm": 0.0,
+    "convex": 6,
+    "triangles": [
+      1897,
+      1897,
+      360,
+      360
+    ],
+    "sections": [
+      4,
+      4,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "EntryCorridor": {
+    "source_sha256": "3e7610eea90d1aa332aaaa735ea892dc2b4e0a01e50851beae21635d96822139",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      352,
+      352,
+      96,
+      96
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "CabinLuminaires": {
+    "source_sha256": "4f6852bae0002e8eae902d89ef58749355324525d7d59a71b4e3b3e7db8bdf22",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      616,
+      616,
+      168,
+      168
+    ],
+    "sections": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "PilotSeat": {
+    "source_sha256": "3e90b7128ee0674e0ca85d4d2a2b074574400b4ac652e1383aa67e513f05011b",
+    "bounds_error_cm": 0.0,
+    "convex": 3,
+    "triangles": [
+      1206,
+      1206,
+      428,
+      428
+    ],
+    "sections": [
+      6,
+      6,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "CopilotSeat": {
+    "source_sha256": "219ffd4cc63898ee29701bd73ccac34ec55f7054924a122c80b28c368e1f2578",
+    "bounds_error_cm": 0.0,
+    "convex": 3,
+    "triangles": [
+      1221,
+      1221,
+      428,
+      428
+    ],
+    "sections": [
+      6,
+      6,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "InstrumentStructure": {
+    "source_sha256": "4c19461366186310142c7d591c71abc004388ffbe1f1ef68b7888c55ec7aa87c",
+    "bounds_error_cm": 0.0,
+    "convex": 1,
+    "triangles": [
+      1100,
+      1100,
+      300,
+      300
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "FlightDisplay": {
+    "source_sha256": "4578d5e2effca13e134a9f176c66a2a18145b0afdff5aede65cd6d856999e760",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      441,
+      441,
+      289,
+      36
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "NavigationDisplay": {
+    "source_sha256": "764c13d5ad4d797c67685587e06971c44988872371a683faf38fb7afcff9b524",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      894,
+      606,
+      447,
+      36
+    ],
+    "sections": [
+      4,
+      4,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "SystemsDisplay": {
+    "source_sha256": "8d39e477629cf3c4c0e3e68043cddda963b3c14c058016056a6594ec325e6103",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      445,
+      445,
+      258,
+      36
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "SwitchPanels": {
+    "source_sha256": "550f399225dfc996875cd72844108ff94658c8460015d1594f222acd65314620",
+    "bounds_error_cm": 0.0,
+    "convex": 4,
+    "triangles": [
+      1149,
+      1149,
+      192,
+      192
+    ],
+    "sections": [
+      5,
+      5,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "RotationStick": {
+    "source_sha256": "e684e89cf7e7c10a8502140020d4105a4d7327cecf4753fdcc9a0df44fec2a81",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      256,
+      256,
+      144,
+      144
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "TranslationStick": {
+    "source_sha256": "3f6995724818ce75245f5565015d995fc721e2de17017e9b01ad0da1a49f1fa1",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      256,
+      256,
+      144,
+      144
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "Throttle": {
+    "source_sha256": "0fa7e16dbe36bd87583d974a7b3abbe682fa58f148d6277388c667b1956381cb",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      88,
+      88,
+      56,
+      56
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlPower": {
+    "source_sha256": "6c1be1f2b34dc92a4762e60c0a15322230f67cab3709b76ef4be9a0362e45ab3",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      80,
+      80,
+      48,
+      48
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlIgnition": {
+    "source_sha256": "9440cf4d0630105220c7471251fb3c15e7a0275c0abb3e82c4f6dca4562a406f",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      80,
+      80,
+      48,
+      48
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlRCS": {
+    "source_sha256": "43100467d29be59126bf4667d5c14b826a05350f5aabfcaba7aa342f5b8c8c38",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      100,
+      100,
+      36,
+      36
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlGear": {
+    "source_sha256": "6dcc7f374a7c688ab8f129853f5acb8f95969cb72a6d5bf6dd316b55106723ed",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      100,
+      100,
+      36,
+      36
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlMode": {
+    "source_sha256": "8a539cc77c31b62c9277fb25484d30d92d524f195d6619bf79553cd17231c6dd",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      100,
+      100,
+      36,
+      36
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlAutopilot": {
+    "source_sha256": "291749c2197ad9fae28d16f493422e3ea6aba1d4d6ac8cf73709f95bfe91aee2",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      100,
+      100,
+      36,
+      36
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlEmergency": {
+    "source_sha256": "439fb2c905c00864b8f0d0ecb13a77d3a8399b8fcfab2b98e0b1bc35992bd5fc",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      80,
+      80,
+      48,
+      48
+    ],
+    "sections": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlLights": {
+    "source_sha256": "ce9079f58bcfdc567fa610da221c34b605f719c0005835a3cf0683660550ee69",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      100,
+      100,
+      36,
+      36
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlCommunications": {
+    "source_sha256": "31d742d265c8ec893bedb2c431b7cf9cb38c5a9aab9d21e9cd2cbad8fe225719",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      100,
+      100,
+      36,
+      36
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "ControlCamera": {
+    "source_sha256": "9f8f857a5b5d7446e0e7cad9fc6b081869ab471f9e2c91651db14bb576f26a1b",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      100,
+      100,
+      36,
+      36
+    ],
+    "sections": [
+      3,
+      3,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  },
+  "OverheadControls": {
+    "source_sha256": "7bf4631015b16e49e71668c613096786a4f4b7cc11446d260237f81662ed5c77",
+    "bounds_error_cm": 0.0,
+    "convex": 0,
+    "triangles": [
+      352,
+      352,
+      96,
+      96
+    ],
+    "sections": [
+      4,
+      4,
+      1,
+      1
+    ],
+    "android_min_lod": 2
+  }
+}

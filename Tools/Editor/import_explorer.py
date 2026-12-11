@@ -6,11 +6,13 @@ from pathlib import Path
 import unreal as ue
 
 project=Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
-art=project/"ArtSource/Explorer"
+generation=int(os.environ.get("ODYSSEY_EXPLORER_GENERATION","1"))
+assert 1<=generation<=4
+art=project/"ArtSource/Explorer" if generation==1 else project/f"ArtSource/ExplorerFamily/G{generation}"
 fbx=Path(os.environ.get("ODYSSEY_EXPLORER_FBX",str(art/"Interchange")))
 spec=json.loads((art/"Exports/Explorer_Assembly.json").read_text())
 bounds=json.loads((fbx/"ExpectedBounds.json").read_text())
-root="/Game/Vehicles/Explorer"
+root="/Game/Vehicles/Explorer" if generation==1 else f"/Game/Vehicles/ExplorerFamily/G{generation}"
 lib=ue.EditorAssetLibrary
 tools=ue.AssetToolsHelpers.get_asset_tools()
 sm_editor=ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem) or ue.get_default_object(ue.StaticMeshEditorSubsystem)

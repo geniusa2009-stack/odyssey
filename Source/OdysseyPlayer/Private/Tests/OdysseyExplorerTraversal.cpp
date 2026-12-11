@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
@@ -56,6 +57,8 @@ struct FRun
     double Start=0, Boot=FPlatformTime::Seconds(), AltitudeAtLaunch=0;
     int32 Index=0;
     bool bIssued=false;
+    TArray<double> TickIntervalsMs;
+    double LastTickWall=0;
     FString ScreenshotDir;
     void Photograph(const TCHAR* Name) const
     {
@@ -97,6 +100,23 @@ struct FRun
                 for (TActorIterator<AOdysseyExplorer> It(W);It;++It) Ship=*It;
             }
             if (!Ship.IsValid() || !Hero.IsValid()) return FPlatformTime::Seconds()-Boot>160?Fail(TEXT("Earth Command game world did not start")):false;
+            const FString AssetRoot=Ship->Generation==1 ? TEXT("/Game/Vehicles/Explorer/Modules/") :
+                FString::Printf(TEXT("/Game/Vehicles/ExplorerFamily/G%d/Modules/"),Ship->Generation);
+            TInlineComponentArray<UStaticMeshComponent*> Meshes(Ship.Get());
+            int32 Count=0;
+            uint64 Bytes=0;
+            for (const auto* Component:Meshes)
+            {
+                UStaticMesh* Model=Component->GetStaticMesh();
+                if (Model && Model->GetPathName().StartsWith(AssetRoot))
+                {
+                    ++Count;
+                    Bytes+=Model->GetResourceSizeBytes(EResourceSizeMode::Exclusive);
+                }
+            }
+            if (Count!=47) return Fail(TEXT("Generation did not load its 47 native meshes"));
+            Test->AddInfo(FString::Printf(TEXT("Explorer G%d native mesh resources: %llu bytes across %d unique parts"),
+                Ship->Generation,static_cast<unsigned long long>(Bytes),Count));
             Hero->EnableInput(PC.Get());
             Hero->SetActorLocation(Ship->GetActorTransform().TransformPosition(FVector(-510,39,-661)),false,nullptr,ETeleportType::TeleportPhysics);
             Camera()->SetProfile(TEXT("char_first"));
@@ -104,6 +124,9 @@ struct FRun
             return false;
         }
         const FStep& S=Steps[Index];
+        const double Wall=FPlatformTime::Seconds();
+        if (LastTickWall>0) TickIntervalsMs.Add((Wall-LastTickWall)*1000.);
+        LastTickWall=Wall;
         const double Elapsed=Time()-Start;
         if (Elapsed>(S.Kind==EStep::Land?145:20)) return Fail(TEXT("timed out"));
         switch (S.Kind)
@@ -193,6 +216,13 @@ struct FRun
             if (FVector::Dist(Hero->GetActorLocation(),Ship->SocketWorld(TEXT("StandFromSeat")))>12) return Fail(TEXT("exit missed cabin socket"));
             return Next();
         case EStep::Done:
+            if (TickIntervalsMs.Num()>0)
+            {
+                TickIntervalsMs.Sort();
+                Test->AddInfo(FString::Printf(TEXT("Explorer G%d traversal tick intervals: samples=%d p50=%.3fms p95=%.3fms"),
+                    Ship->Generation,TickIntervalsMs.Num(),TickIntervalsMs[TickIntervalsMs.Num()/2],
+                    TickIntervalsMs[(TickIntervalsMs.Num()-1)*95/100]));
+            }
             return PC->GetPawn()==Hero.Get() && Hero->GetCharacterMovement()->IsMovingOnGround()?true:Fail(TEXT("crew did not return to ground on foot"));
         }
         return false;

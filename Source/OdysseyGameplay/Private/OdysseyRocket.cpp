@@ -542,7 +542,7 @@ void AOdysseyRocket::TickLanding(float H, FOdysseyVehicleControls& Out)
 		// horizontal guidance: tilt the thrust toward the velocity we want (toward the target,
 		// slowing to a stop over it); only a small trim in the terminal phase
 		const FVector2D VH(V.X, V.Y);
-		const FVector2D WantVH = bTerminal ? (ToTarget2D * 0.15).ClampAxes(-2.0, 2.0) : (ToTarget2D * (Alt < 500.0 ? 0.1 : 0.06)).ClampAxes(-40.0, 40.0);
+		const FVector2D WantVH = bTerminal ? (ToTarget2D * Definition->LandingPositionGain).ClampAxes(-2.0, 2.0) : (ToTarget2D * (Alt < 500.0 ? 0.1 : 0.06)).ClampAxes(-40.0, 40.0);
 		const FVector2D Err = WantVH - VH;
 		RcsTrim(WantVH);
 		const float MaxTilt = bTerminal ? 6.f : 20.f;
@@ -554,7 +554,8 @@ void AOdysseyRocket::TickLanding(float H, FOdysseyVehicleControls& Out)
 		const float Cos = FMath::Max(0.5f, (float)FVector::DotProduct(GetActorForwardVector(), FVector::UpVector));
 		const float Thrust = Definition->MaxThrustN * (Power == EOdysseyPowerState::Damaged ? 0.6f : 1.f);
 		const float AMax = FMath::Max(0.5f, Thrust * Cos / TotalMassKg() - G);
-		const float WantVz = bTerminal ? -FMath::Clamp(1.0f + (float)Alt * 0.1f, 1.0f, 5.0f)
+		const float Sink = Definition->TerminalSinkSpeedMs;
+		const float WantVz = bTerminal ? -FMath::Clamp(Sink + (float)Alt * 0.1f, Sink, 5.0f)
 			: -FMath::Clamp(FMath::Sqrt(2.f * 0.5f * AMax * FMath::Max(0.f, (float)Alt - 25.f)), 3.f, 260.f);
 		const float NeedA = G + (WantVz - (float)V.Z) * 2.0f;
 		const float Thr = FMath::Clamp(NeedA * TotalMassKg() / (Thrust * Cos), 0.f, 1.f);

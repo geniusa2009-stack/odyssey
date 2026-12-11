@@ -1,0 +1,132 @@
+{
+  "map": "/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice",
+  "generation": 3,
+  "renderer": "NullRHI",
+  "run": "2026.12.10-22.25.25",
+  "test": {
+    "testDisplayName": "LanderLanding",
+    "fullTestPath": "Odyssey.Gameplay.LanderLanding",
+    "tags": [],
+    "state": "Success",
+    "deviceInstance": [
+      "7D3E82237E4DFD2058411286982851B8"
+    ],
+    "duration": 17.857820510864258,
+    "dateTime": "2026.12.10-22.25.07",
+    "entries": [
+      {
+        "event": {
+          "type": "Info",
+          "message": "case A: from the orbit band: 13000 m up, 63 m off the pad",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.07"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0x7a4c39560",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.10"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: 0xb6d2e344200 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.00s",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.10"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "A: from the orbit band: touchdown safe 1, 0.0 m from the pad, impact 1.01 m/s, tilt 0.0 deg, fuel 18%, 109 s",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.14"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "case B: mid-descent, drifting away: 3000 m up, 150 m off the pad",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.14"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0x7a4c39560",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.17"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: 0xb6d2e343600 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.00s",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.17"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "B: mid-descent, drifting away: touchdown safe 1, 2.0 m from the pad, impact 1.01 m/s, tilt 0.0 deg, fuel 24%, 42 s",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.18"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "case C: from the orbit band straight overhead (half-turn flip): 13000 m up, 0 m off the pad",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.18"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "C: from the orbit band straight overhead (half-turn flip): touchdown safe 1, 0.0 m from the pad, impact 1.01 m/s, tilt 0.0 deg, fuel 18%, 109 s",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.10-22.25.25"
+      }
+    ],
+    "warnings": 4,
+    "errors": 0,
+    "artifacts": []
+  }
+}

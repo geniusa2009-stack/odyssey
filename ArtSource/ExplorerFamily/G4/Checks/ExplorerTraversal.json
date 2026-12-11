@@ -1,0 +1,517 @@
+{
+  "map": "/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice",
+  "generation": 4,
+  "renderer": "NullRHI",
+  "run": "2026.12.11-08.59.33",
+  "test": {
+    "testDisplayName": "ExplorerTraversal",
+    "fullTestPath": "Odyssey.Gameplay.ExplorerTraversal",
+    "tags": [],
+    "state": "Success",
+    "deviceInstance": [
+      "C747CAC4F04E6CA0323EAFA0C88E5BD0"
+    ],
+    "duration": 3.333770990371704,
+    "dateTime": "2026.12.11-08.59.18",
+    "entries": [
+      {
+        "event": {
+          "type": "Info",
+          "message": "Explorer G4 native mesh resources: 8432152 bytes across 47 unique parts",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.18"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0xa58d39560",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.18"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: 0x649b2010000 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.01s",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.18"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "00 Walk across pad onto lift (1.33 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.18"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "01 LiftPanel (0.03 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.18"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "02 Ride lift to hatch (4.55 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "03 OuterPanelUpper (0.02 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "04 Hatch clear (1.57 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "05 Enter airlock (1.88 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "06 OuterPanelInside (0.03 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "07 Hatch latched (1.57 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "08 InnerPanelAft (0.03 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "09 Inner door clear (0.88 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0xa58d39560",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: 0x649b2010300 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.00s",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "10 Pass inner seal (1.23 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "11 Walk past systems lockers (0.82 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "12 Approach flight deck (0.67 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "13 Reach pilot seat (0.70 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "14 Possess from pilot seat (0.83 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "15 ControlPower (0.23 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.19"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "16 Systems self-test (3.00 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.20"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "17 ControlMode (0.23 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.20"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "18 ControlIgnition (0.23 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.20"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "19 Manual liftoff and control response (5.43 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.20"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "20 Landing assist and touchdown (18.47 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "21 Stand beside pilot seat (0.02 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "22 Leave flight deck (0.65 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "23 Return through systems (1.00 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "24 InnerPanelFore (0.03 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "25 Inner door open for egress (0.88 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "26 Return to airlock (1.23 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "27 InnerPanelAft (0.03 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "28 Latch inner door (0.88 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "29 OuterPanelInside (0.03 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "30 Exterior hatch open (1.57 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "31 Board lift for descent (1.88 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "32 OuterPanelUpper (0.02 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0xa58d39560",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Warning",
+          "message": "LogHttp: 0x649b2011200 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.00s",
+          "context": "log",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "33 Latch hatch for descent (1.57 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "34 LiftPanel (0.03 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "35 Ride lift down (4.55 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.21"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "36 Walk back onto pad (1.27 s)",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.22"
+      },
+      {
+        "event": {
+          "type": "Info",
+          "message": "Explorer G4 traversal tick intervals: samples=3564 p50=0.956ms p95=1.254ms",
+          "context": "",
+          "artifact": "00000000000000000000000000000000"
+        },
+        "filename": "",
+        "lineNumber": -1,
+        "timestamp": "2026.12.11-08.59.22"
+      }
+    ],
+    "warnings": 6,
+    "errors": 0,
+    "artifacts": []
+  }
+}

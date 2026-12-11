@@ -11,7 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "OdysseyInputRouter.h"
 #include "OdysseyPlayerCameraManager.h"
-#include "UObject/ConstructorHelpers.h"
+#include "HAL/PlatformTime.h"
 
 namespace
 {
@@ -79,9 +79,6 @@ AOdysseyExplorer::AOdysseyExplorer()
         auto* Mesh=CreateDefaultSubobject<UStaticMeshComponent>(FName(P.Name));
         Mesh->SetupAttachment(Visual);
         Mesh->SetRelativeLocation(P.Pivot);
-        const FString Asset=FString::Printf(TEXT("/Game/Vehicles/Explorer/Modules/SM_%s.SM_%s"),P.Name,P.Name);
-        ConstructorHelpers::FObjectFinderOptional<UStaticMesh> Resource(*Asset);
-        Mesh->SetStaticMesh(Resource.Get());
         Mesh->SetCollisionObjectType(ECC_WorldDynamic);
         Mesh->SetCollisionEnabled(P.bCollision?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
         Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -105,6 +102,52 @@ AOdysseyExplorer::AOdysseyExplorer()
         Text->SetCastShadow(false);
         Instruments.Add(Text);
     }
+}
+
+void AOdysseyExplorer::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    ApplyGeneration();
+}
+
+void AOdysseyExplorer::PostInitializeComponents()
+{
+    Super::PostInitializeComponents();
+    ApplyGeneration();
+}
+
+void AOdysseyExplorer::ApplyGeneration()
+{
+    Generation=FMath::Clamp(Generation,1,4);
+    if (LoadedGeneration==Generation) return;
+    struct FFit { float Length,Response,Rcs,TerminalGain,Touchdown; };
+    // Common deck, hardpoints, socket positions, rate limits and control code.
+    static constexpr FFit Fits[]={
+        {1228,2.50f,45000,.15f,1.f}, {1258,2.72f,46200,.16f,.98f},
+        {1308,2.95f,47500,.18f,.94f}, {1376,3.22f,48900,.20f,.91f}
+    };
+    const FFit& Fit=Fits[Generation-1];
+    Definition->LengthCm=Fit.Length;
+    Definition->AngularResponse=Fit.Response;
+    Definition->RCSThrustN=Fit.Rcs;
+    Definition->LandingPositionGain=Fit.TerminalGain;
+    Definition->TerminalSinkSpeedMs=Fit.Touchdown;
+    Definition->DisplayName=FText::FromString(FString::Printf(TEXT("ODYSSEY Explorer G%d"),Generation));
+    const FString Root=Generation==1 ? TEXT("/Game/Vehicles/Explorer") :
+        FString::Printf(TEXT("/Game/Vehicles/ExplorerFamily/G%d"),Generation);
+    const double Start=FPlatformTime::Seconds();
+    int32 Count=0;
+    for (const FExplorerPart& P:Parts)
+    {
+        const FString Path=FString::Printf(TEXT("%s/Modules/SM_%s.SM_%s"),*Root,P.Name,P.Name);
+        UStaticMesh* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
+        if (Mesh) { ++Count; }
+        else { UE_LOG(LogOdysseyGameplay,Error,TEXT("Explorer G%d missing %s"),Generation,*Path); }
+        Modules.FindChecked(P.Name)->SetStaticMesh(Mesh);
+    }
+    if (Count==UE_ARRAY_COUNT(Parts)) LoadedGeneration=Generation;
+    UE_LOG(LogOdysseyGameplay,Display,TEXT("Explorer G%d loaded %d modules in %.2f ms; response %.2f, terminal gain %.2f"),
+        Generation,Count,(FPlatformTime::Seconds()-Start)*1000.0,Fit.Response,Fit.TerminalGain);
 }
 
 FVector AOdysseyExplorer::SocketWorld(FName Key) const

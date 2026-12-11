@@ -12,6 +12,8 @@ class ODYSSEYGAMEPLAY_API AOdysseyExplorer : public AOdysseyRocket
     GENERATED_BODY()
 public:
     AOdysseyExplorer();
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Explorer", meta=(ClampMin="1", ClampMax="4", ExposeOnSpawn="true"))
+    int32 Generation=1;
     FVector SocketWorld(FName Key) const;
     bool OperateAccess(FName Station, const AActor* User, FText& Reason);
     bool CanOperateAccess(FName Station, const AActor* User, FText& Reason) const;
@@ -25,11 +27,15 @@ public:
     virtual void OnPossessedByPlayer(AController* By) override;
     virtual bool Ignite(FText& Reason) override;
 protected:
+    virtual void OnConstruction(const FTransform& Transform) override;
+    virtual void PostInitializeComponents() override;
     virtual void BeginPlay() override;
     virtual void BuildPlaceholder() override {}
     virtual void UpdateVisuals(float DeltaSeconds) override;
     virtual void AddHUDLines(FOdysseyHUDData& Data) const override;
 private:
+    void ApplyGeneration();
+    int32 LoadedGeneration=0;
     bool DoorwayOccupied(bool Outer) const;
     bool SelectControlFromView();
     void UpdateInstruments();

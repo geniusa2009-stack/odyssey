@@ -77,6 +77,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rocket") float IspSeconds = 310.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rocket") float RCSThrustN = 20000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rocket") float SafeLandingSpeedMs = 4.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rocket") float LandingPositionGain = .15f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rocket") float TerminalSinkSpeedMs = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rocket") float SafeLandingTiltDeg = 12.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rocket") float SpaceAltitudeM = 12000.f;   // gameplay "edge of space": gravity and drag fade out above
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rocket") float AtmosphereScaleHeightM = 6000.f;

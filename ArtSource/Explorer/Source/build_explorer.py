@@ -9,12 +9,16 @@ import bmesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/"Source"))
+source_dir=Path(__file__).resolve().parent
+variant=globals().get("explorer_variant")
+ROOT=variant.output if variant else source_dir.parent
+sys.path.insert(0,str(source_dir))
 from meshkit import Part, X, Y, Z, DEG
 from structure import structure, DECK, PORT_Y, ANGLES, point, radial
 from flightdeck import build as flightdeck, PILOT_EYE, SEAT_X, SEAT_Y
 import mobile_finish
+if variant:
+    structure,flightdeck=variant.airframe,variant.flightdeck
 
 # Linear reflectances, roughness, metallic, emission strength, opacity.
 SPEC={
@@ -27,6 +31,8 @@ SPEC={
     "Amber":([1,.24,.035],.36,.12,1.9,1), "Screen":([.012,.037,.051],.28,.24,.18,1),
     "Glass":([.19,.41,.47],.15,.10,0,.16),
 }
+if variant:
+    SPEC.update(variant.finishes)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.unit_settings.system="METRIC"
@@ -76,7 +82,8 @@ def convex_proxy(pts,name,origin):
     bm=bmesh.new()
     vs=[bm.verts.new(p) for p in pts]
     result=bmesh.ops.convex_hull(bm,input=vs)
-    bmesh.ops.delete(bm,geom=result["geom_interior"]+result["geom_unused"],context="VERTS")
+    interior={v for v in result["geom_interior"]+result["geom_unused"] if isinstance(v,bmesh.types.BMVert)}
+    bmesh.ops.delete(bm,geom=list(interior),context="VERTS")
     mesh=bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -150,7 +157,7 @@ for name,pos in sockets.items():
     o.empty_display_size=.06
 
 # A real human mesh, frozen in its bind pose and normalized by measured height.
-src=Path(sys.argv[sys.argv.index("--")+1])
+src=variant.mannequin if variant else Path(sys.argv[sys.argv.index("--")+1])
 before=set(bpy.data.objects)
 bpy.ops.import_scene.gltf(filepath=str(src))
 imported=set(bpy.data.objects)-before
@@ -315,5 +322,5 @@ for screen in bpy.data.screens:
             ar.spaces.active.overlay.show_floor=False
             ar.spaces.active.overlay.show_extras=False
             ar.spaces.active.overlay.show_relationship_lines=False
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"ODYSSEY_Explorer_Master.blend"),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/(variant.master if variant else "ODYSSEY_Explorer_Master.blend")),compress=True)
 print("EXPLORER_GEOMETRY",json.dumps(qa),flush=True)

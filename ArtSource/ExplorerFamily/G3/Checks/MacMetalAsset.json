@@ -1,0 +1,41 @@
+{
+  "generation" : 3,
+  "gpu" : "Apple M3",
+  "lod2" : {
+    "draws" : 47,
+    "exterior" : {
+      "covered_pixels" : 65357,
+      "gpu_pass_ms_p50" : 0.048250000077132427,
+      "gpu_pass_ms_p95" : 0.18924999994851532
+    },
+    "pilot" : {
+      "covered_pixels" : 409920,
+      "gpu_pass_ms_p50" : 0.047375000008287316,
+      "gpu_pass_ms_p95" : 0.18645833335995121
+    },
+    "triangles" : 24575
+  },
+  "lod3" : {
+    "draws" : 47,
+    "exterior" : {
+      "covered_pixels" : 64860,
+      "gpu_pass_ms_p50" : 0.039333333347713051,
+      "gpu_pass_ms_p95" : 0.15637499996046245
+    },
+    "pilot" : {
+      "covered_pixels" : 409920,
+      "gpu_pass_ms_p50" : 0.042000000007647031,
+      "gpu_pass_ms_p95" : 0.16508333339970704
+    },
+    "triangles" : 16804
+  },
+  "physical_android" : false,
+  "resolution" : [
+    854,
+    480
+  ],
+  "rotated_order_rounds" : 4,
+  "samples_per_view" : 256,
+  "scope" : "Isolated spacecraft draw pass on macOS Metal",
+  "warmup_frames_per_round" : 20
+}

@@ -10,6 +10,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Misc/PackageName.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "OdysseyAircraft.h"
 #include "OdysseyControlConsole.h"
 #include "OdysseyDrone.h"
@@ -225,10 +227,20 @@ void AOdysseySurfaceComplex::Build()
 	P.Name = TEXT("Aircraft_Skylark");
 	Aircraft = W->SpawnActor<AOdysseyAircraft>(G + FVector(9000, 0, Ride(AOdysseyAircraft::StaticClass())), FRotator(0, 0, 0), P);
 	P.Name = TEXT("Odyssey_Explorer");
-	Rocket = W->SpawnActor<AOdysseyExplorer>(PadLocation + FVector(0, 0, Ride(AOdysseyExplorer::StaticClass())), FRotator(90.f, 0.f, 0.f), P);
-	if (Rocket)
+	const FTransform ShipPose(FRotator(90.f,0.f,0.f),PadLocation+FVector(0,0,Ride(AOdysseyExplorer::StaticClass())));
+	FActorSpawnParameters CrewShipParams=P;
+	CrewShipParams.bDeferConstruction=true;
+	if (AOdysseyExplorer* Ship=W->SpawnActor<AOdysseyExplorer>(AOdysseyExplorer::StaticClass(),ShipPose,CrewShipParams))
 	{
-		Rocket->LandingTarget = PadLocation;
+		int32 Generation=UOdysseyGameplaySettings::Get()->ExplorerGeneration;
+		if (const TCHAR* Option=W->URL.GetOption(TEXT("ExplorerGeneration="),nullptr))
+			Generation=FCString::Atoi(Option);
+		else
+			FParse::Value(FCommandLine::Get(),TEXT("ExplorerGeneration="),Generation);
+		Ship->Generation=FMath::Clamp(Generation,1,4);
+		Ship->FinishSpawning(ShipPose);
+		Ship->LandingTarget=PadLocation;
+		Rocket=Ship;
 	}
 	P.Name = TEXT("Drone_AID03");
 	Drone = W->SpawnActor<AOdysseyDrone>(G + FVector(2500, 3000, Ride(AOdysseyDrone::StaticClass())), FRotator::ZeroRotator, P);
