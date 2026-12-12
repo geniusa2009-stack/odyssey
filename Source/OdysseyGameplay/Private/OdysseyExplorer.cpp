@@ -3,6 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
@@ -23,6 +24,15 @@ struct FExplorerPart
     bool bSlide, bCollision;
 };
 #include "ExplorerLayout.inl"
+
+// The shell datum is unchanged. With M01 seated, the recorded pupil midpoint sits
+// 10 cm above and 10.6 cm forward of the old view. Leave 1.4 cm for the visor.
+FVector CrewEyeOffset(const APawn* Occupant)
+{
+    const auto* Pilot=Cast<ACharacter>(Occupant);
+    return Pilot && Pilot->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")) ?
+        FVector(10,0,12) : FVector::ZeroVector;
+}
 
 using Action=EOdysseyControlAction;
 const TMap<FName,Action> Switches={
@@ -150,9 +160,18 @@ void AOdysseyExplorer::ApplyGeneration()
         Generation,Count,(FPlatformTime::Seconds()-Start)*1000.0,Fit.Response,Fit.TerminalGain);
 }
 
+FVector AOdysseyExplorer::PilotGripWorld(bool bRight) const
+{
+    // Grip centres in the moving modules' local coordinates, matching flightdeck.py.
+    const auto* Lever=Modules.FindChecked(bRight ? TEXT("RotationStick") : TEXT("Throttle")).Get();
+    const FVector Grip=bRight ? FVector(17.4,0,0) : FVector(12.8,0,2.8);
+    return Lever->GetComponentTransform().TransformPosition(Grip);
+}
+
 FVector AOdysseyExplorer::SocketWorld(FName Key) const
 {
     FVector Local=SocketOffsets.FindChecked(Key);
+    if (Key==TEXT("PilotEye")) Local+=CrewEyeOffset(GetOccupant());
     if (Key==TEXT("LiftPanel")) Local.X+=630*Lift;
     if (Key==TEXT("OuterPanelUpper")) Local.X-=630*(1-Lift);
     return GetActorTransform().TransformPosition(Local);
@@ -235,6 +254,9 @@ bool AOdysseyExplorer::CanPossess(const AController* By,FText& Reason) const
 
 void AOdysseyExplorer::OnPossessedByPlayer(AController* By)
 {
+    for (auto& Profile:Definition->CameraProfiles)
+        if (Profile.Kind==EOdysseyCameraKind::RocketCockpit)
+            Profile.PivotOffset=SocketOffsets.FindChecked(TEXT("PilotEye"))+CrewEyeOffset(GetOccupant());
     Super::OnPossessedByPlayer(By);
     if (!DoorwayOccupied(false)) bInnerOpen=false;
     if (!bHatchOpen) bLiftUp=true;

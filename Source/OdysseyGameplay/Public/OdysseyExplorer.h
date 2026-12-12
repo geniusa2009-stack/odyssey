@@ -15,6 +15,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Explorer", meta=(ClampMin="1", ClampMax="4", ExposeOnSpawn="true"))
     int32 Generation=1;
     FVector SocketWorld(FName Key) const;
+    FVector PilotGripWorld(bool bRight) const;
     bool OperateAccess(FName Station, const AActor* User, FText& Reason);
     bool CanOperateAccess(FName Station, const AActor* User, FText& Reason) const;
     bool FindCabinExit(const APawn* Home, FTransform& Out) const;

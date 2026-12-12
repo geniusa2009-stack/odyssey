@@ -67,7 +67,7 @@ AOdysseyPlayerCharacter::AOdysseyPlayerCharacter()
 	Third.PitchMin = -70.f;
 	Third.PitchMax = 60.f;
 	Third.ShakeScale = 0.f;
-	FOdysseyCameraProfile First = FOdysseyCameraProfile::Make(TEXT("char_first"), EOdysseyCameraKind::CharacterFirstPerson, 82.f, 0.f, FVector(8.f, 0.f, 68.f));
+	FOdysseyCameraProfile First = FOdysseyCameraProfile::Make(TEXT("char_first"), EOdysseyCameraKind::CharacterFirstPerson, 82.f, 0.f, FVector(15.f, 0.f, 72.f));
 	First.DisplayName = LOCTEXT("CamFirst", "FIRST PERSON");
 	First.PositionLag = 0.f;
 	First.PitchMin = -80.f;
@@ -274,7 +274,12 @@ void AOdysseyPlayerCharacter::OnCameraProfileChanged(const FOdysseyCameraProfile
 
 void AOdysseyPlayerCharacter::ApplyFirstPersonVisibility()
 {
-	// the body is hidden from its own player's first-person view only (other views still see it)
+	if (Avatar && Avatar->HasCrewBody())
+	{
+		Avatar->UpdateLocalView(bFirstPersonView);
+		return;
+	}
+	// Legacy avatars have no separable head.
 	TInlineComponentArray<UPrimitiveComponent*> Prims(this);
 	for (UPrimitiveComponent* P : Prims)
 	{
@@ -367,6 +372,7 @@ void AOdysseyPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerI
 void AOdysseyPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	Avatar->UpdateCrew(DeltaSeconds, bFirstPersonView);
 	const AOdysseyPowerConsole* Console = ActiveConsole();
 	bInInteractionStance = Console && Console->IsPanelActive();
 
@@ -438,6 +444,14 @@ void AOdysseyPlayerCharacter::StopRun(const FInputActionValue&)
 
 void AOdysseyPlayerCharacter::Interact(const FInputActionValue&)
 {
+	if (const auto* Focus = Interactor->GetFocusedLocalInterface())
+	{
+		Avatar->ReachFor(Focus->GetInteractionLocation());
+	}
+	else if (const auto* Panel = ActiveConsole())
+	{
+		Avatar->ReachFor(Panel->GetActorLocation());
+	}
 	if (AOdysseyPowerConsole* Console = ActiveConsole())
 	{
 		if (Console->IsPanelActive())

@@ -1,0 +1,164 @@
+{
+  "Flight": {
+    "path": "/Game/Characters/Master01/Meshes/SK_M01_Flight.SK_M01_Flight",
+    "skeleton": "/Game/Characters/Master01/Meshes/SK_M01_Flight_Skeleton.SK_M01_Flight_Skeleton",
+    "slots": [
+      "Suit",
+      "Boots"
+    ],
+    "vertices": [
+      22740,
+      7563,
+      4195,
+      2335
+    ],
+    "sections": [
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "Head": {
+    "path": "/Game/Characters/Master01/Meshes/SK_M01_Head.SK_M01_Head",
+    "skeleton": "/Game/Characters/Master01/Meshes/SK_M01_Flight_Skeleton.SK_M01_Flight_Skeleton",
+    "slots": [
+      "Skin",
+      "Wetline",
+      "Eyes",
+      "Brows",
+      "Lashes",
+      "Suit"
+    ],
+    "vertices": [
+      8857,
+      2477,
+      1307,
+      653
+    ],
+    "sections": [
+      6,
+      6,
+      6,
+      5
+    ]
+  },
+  "Hair": {
+    "path": "/Game/Characters/Master01/Meshes/SK_M01_Hair.SK_M01_Hair",
+    "skeleton": "/Game/Characters/Master01/Meshes/SK_M01_Flight_Skeleton.SK_M01_Flight_Skeleton",
+    "slots": [
+      "Hair"
+    ],
+    "vertices": [
+      1794,
+      471,
+      247,
+      132
+    ],
+    "sections": [
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "Helmet": {
+    "path": "/Game/Characters/Master01/Meshes/SK_M01_Helmet.SK_M01_Helmet",
+    "skeleton": "/Game/Characters/Master01/Meshes/SK_M01_Flight_Skeleton.SK_M01_Flight_Skeleton",
+    "slots": [
+      "Suit"
+    ],
+    "vertices": [
+      5929,
+      1805,
+      1012,
+      518
+    ],
+    "sections": [
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "Visor": {
+    "path": "/Game/Characters/Master01/Meshes/SK_M01_Visor.SK_M01_Visor",
+    "skeleton": "/Game/Characters/Master01/Meshes/SK_M01_Flight_Skeleton.SK_M01_Flight_Skeleton",
+    "slots": [
+      "Visor"
+    ],
+    "vertices": [
+      231,
+      70,
+      42,
+      26
+    ],
+    "sections": [
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "EVA": {
+    "path": "/Game/Characters/Master01/Meshes/SK_M01_EVA.SK_M01_EVA",
+    "skeleton": "/Game/Characters/Master01/Meshes/SK_M01_Flight_Skeleton.SK_M01_Flight_Skeleton",
+    "slots": [
+      "Suit",
+      "Boots"
+    ],
+    "vertices": [
+      23951,
+      8062,
+      4444,
+      2558
+    ],
+    "sections": [
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "Field": {
+    "path": "/Game/Characters/Master01/Meshes/SK_M01_Field.SK_M01_Field",
+    "skeleton": "/Game/Characters/Master01/Meshes/SK_M01_Flight_Skeleton.SK_M01_Flight_Skeleton",
+    "slots": [
+      "Suit",
+      "Boots"
+    ],
+    "vertices": [
+      23342,
+      7866,
+      4332,
+      2501
+    ],
+    "sections": [
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "Base": {
+    "path": "/Game/Characters/Master01/Meshes/SK_M01_Base.SK_M01_Base",
+    "skeleton": "/Game/Characters/Master01/Meshes/SK_M01_Flight_Skeleton.SK_M01_Flight_Skeleton",
+    "slots": [
+      "Suit",
+      "Skin",
+      "Boots"
+    ],
+    "vertices": [
+      8748,
+      2480,
+      1345,
+      751
+    ],
+    "sections": [
+      3,
+      3,
+      3,
+      3
+    ]
+  }
+}

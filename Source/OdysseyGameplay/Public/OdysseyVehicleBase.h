@@ -112,6 +112,8 @@ public:
 	void SetOccupant(APawn* InPilot) { Occupant = InPilot; }
 	APawn* GetOccupant() const { return Occupant.Get(); }
 	FTransform GetSeatTransform() const;
+	// Character origin is 90 cm above the sole plane, seat anchor is the cushion surface.
+	FTransform GetSeatedCharacterTransform() const;
 
 	// Run N fixed sub-steps immediately (tests use this to simulate without wall-clock time).
 	void SimulateFor(float Seconds, float Step = 1.f / 60.f);

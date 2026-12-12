@@ -11,7 +11,14 @@
 
 #include "OdysseyAvatarComponent.generated.h"
 
+class USkeletalMeshComponent;
 class UMaterialInterface;
+
+UENUM(BlueprintType)
+enum class EOdysseyOutfit : uint8 { Flight, EVA, Field, Base };
+
+UENUM(BlueprintType)
+enum class EOdysseyHelmet : uint8 { Off, Open, Sealed };
 class UStaticMesh;
 class UStaticMeshComponent;
 struct FStreamableHandle;
@@ -32,6 +39,16 @@ public:
 
 	// Lowest LOD index the player mesh may use: phones keep LOD0 (~30k tris) for High/Ultra only.
 	static int32 MinLodForPreset(EOdysseyQualityPreset Preset, bool bMobile);
+	UFUNCTION(BlueprintCallable, Category = "Odyssey|Avatar") void Wear(EOdysseyOutfit Outfit, EOdysseyHelmet Helmet);
+	UFUNCTION(BlueprintCallable, Category = "Odyssey|Avatar") void SetExpression(float Smile, float Concern, float JawOpen, float Rounded);
+	UFUNCTION(BlueprintPure, Category = "Odyssey|Avatar") EOdysseyOutfit GetOutfit() const { return CurrentOutfit; }
+	UFUNCTION(BlueprintPure, Category = "Odyssey|Avatar") EOdysseyHelmet GetHelmet() const { return CurrentHelmet; }
+	bool HasCrewBody() const { return Head != nullptr; }
+	USkeletalMeshComponent* GetHead() const { return Head; }
+	void UpdateLocalView(bool bFirstPerson);
+	void ReachFor(const FVector& WorldTarget);
+	bool GetReach(FVector& Target, float& Alpha) const;
+	void UpdateCrew(float DeltaTime, bool bFirstPerson);
 	bool HasPlaceholderAssets() const { return CylinderMesh && SphereMesh && CubeMesh && ShapeMaterial; }
 
 protected:
@@ -42,6 +59,8 @@ private:
 	FOdysseyAvatarSpec ResolveSpec() const;
 	void RequestMesh();
 	void OnMeshLoaded();
+	void AttachCrewParts();
+	void OutfitReady();
 	void BuildPlaceholder();
 	void ClearPlaceholder();
 	void ApplyColors();
@@ -50,6 +69,20 @@ private:
 
 	FOdysseyAvatarSpec Spec;
 	TSharedPtr<FStreamableHandle> LoadHandle;
+	TSharedPtr<FStreamableHandle> WardrobeHandle;
+	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Head;
+	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Hair;
+	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> HelmetShell;
+	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Visor;
+	EOdysseyOutfit CurrentOutfit = EOdysseyOutfit::Flight;
+	EOdysseyHelmet CurrentHelmet = EOdysseyHelmet::Off;
+	EOdysseyOutfit RequestedOutfit = EOdysseyOutfit::Flight;
+	EOdysseyHelmet RequestedHelmet = EOdysseyHelmet::Off;
+	TWeakObjectPtr<APlayerController> HiddenFor;
+	bool bLocalHeadHidden = false;
+	float NextBlink = 2.65f;
+	float ReachTime = 0.f;
+	FVector ReachPoint = FVector::ZeroVector;
 	bool bPlaceholder = false;
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PlaceholderParts;

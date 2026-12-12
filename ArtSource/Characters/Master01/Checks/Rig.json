@@ -1,0 +1,42 @@
+{
+  "rig": "/Game/Characters/Authoring/CR_M01.CR_M01",
+  "anim": "/Game/Characters/Master01/Animation/ABP_M01.ABP_M01_C",
+  "joints": 55,
+  "controls": [
+    "CTRL_pelvis",
+    "CTRL_spine_03",
+    "CTRL_head",
+    "CTRL_eye_l",
+    "CTRL_eye_r",
+    "CTRL_hand_l",
+    "POLE_lowerarm_l",
+    "CTRL_hand_r",
+    "POLE_lowerarm_r",
+    "CTRL_foot_l",
+    "POLE_calf_l",
+    "CTRL_foot_r",
+    "POLE_calf_r"
+  ],
+  "nodes": [
+    "RigUnit_BeginExecution",
+    "RigUnit_SetTransform",
+    "RigUnit_GetTransform",
+    "RigUnit_SetTransform_1",
+    "RigUnit_GetTransform_1",
+    "RigUnit_SetTransform_2",
+    "RigUnit_GetTransform_2",
+    "RigUnit_SetTransform_3",
+    "RigUnit_GetTransform_3",
+    "RigUnit_SetTransform_4",
+    "RigUnit_GetTransform_4",
+    "RigUnit_TwoBoneIKSimplePerItem",
+    "RigUnit_GetTransform_5",
+    "RigUnit_TwoBoneIKSimplePerItem_1",
+    "RigUnit_GetTransform_6",
+    "RigUnit_TwoBoneIKSimplePerItem_2",
+    "RigUnit_GetTransform_7",
+    "RigUnit_TwoBoneIKSimplePerItem_3",
+    "RigUnit_GetTransform_8"
+  ],
+  "links": 18
+}

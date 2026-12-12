@@ -46,7 +46,7 @@ struct FCase
 	float Fuel;
 };
 
-enum class EPhase { Boot, Board, PowerUp, Place, Landing, Done };
+enum class EPhase { Boot, Board, AwaitSeat, PowerUp, Place, Landing, Done };
 
 struct FRun
 {
@@ -108,6 +108,10 @@ struct FRun
 			// This regression starts aboard. ExplorerTraversal covers the ground-to-seat route.
 			Hero->SetActorLocation(Lander()->GetInteractionLocation());
 			if (!PC->Possession->EnterVehicle(Lander(), Reason)) return Fail(FString::Printf(TEXT("could not board the lander: %s"), *Reason.ToString()));
+			Go(EPhase::AwaitSeat);
+			return false;
+		case EPhase::AwaitSeat:
+			if (PC->GetPawn() != Lander()) return In() > 6.0 ? Fail(TEXT("pilot did not take control")) : false;
 			Go(EPhase::PowerUp);
 			return false;
 		case EPhase::PowerUp:

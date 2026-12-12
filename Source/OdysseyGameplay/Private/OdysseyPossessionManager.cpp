@@ -2,6 +2,7 @@
 #include "OdysseyExplorer.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -154,7 +155,7 @@ bool UOdysseyPossessionManager::EnterVehicle(APawn* Target, FText& OutReason)
 	{
 		return PossessRemote(Target, OutReason);
 	}
-	if (Vehicle.IsValid())
+	if (Vehicle.IsValid() || TransitTime >= 0.f)
 	{
 		OutReason = LOCTEXT("AlreadyInside", "Leave the current vehicle first.");
 		Refuse(OutReason);
@@ -174,7 +175,17 @@ bool UOdysseyPossessionManager::EnterVehicle(APawn* Target, FText& OutReason)
 	if (Home.IsValid())
 	{
 		Board(Target);
+		if (TransitTime >= 0.f) return true;
 	}
+	return CompleteBoarding(Target, OutReason);
+}
+
+bool UOdysseyPossessionManager::CompleteBoarding(APawn* Target, FText& OutReason)
+{
+	APlayerController* P = PC();
+	APawn* Previous = P ? P->GetPawn() : nullptr;
+	IOdysseyControllable* C = Cast<IOdysseyControllable>(Target);
+	if (!P || !C) return false;
 	if (!PossessChecked(Target, OutReason))
 	{
 		// roll back: the character stays the player's
@@ -208,7 +219,7 @@ bool UOdysseyPossessionManager::PossessRemote(APawn* Target, FText& OutReason)
 		Refuse(OutReason);
 		return false;
 	}
-	if (Vehicle.IsValid())
+	if (Vehicle.IsValid() || TransitTime >= 0.f)
 	{
 		OutReason = LOCTEXT("AlreadyInside", "Leave the current vehicle first.");
 		Refuse(OutReason);
@@ -290,7 +301,15 @@ bool UOdysseyPossessionManager::ExitToCharacter(FText& OutReason, bool bForce)
 	{
 		if (!bRemote)
 		{
-			Unboard(V, At);
+			const auto* Ch = Cast<ACharacter>(H);
+			if (!bForce && V->IsA<AOdysseyExplorer>() && Ch && Ch->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")))
+			{
+				LastSafeHome = At;
+				TransitShip = CastChecked<AOdysseyExplorer>(V);
+				TransitTime = 0.f;
+				bLeavingSeat = true;
+			}
+			else Unboard(V, At);
 		}
 		P->Possess(H);
 	}
@@ -329,15 +348,64 @@ void UOdysseyPossessionManager::Board(APawn* InVehicle)
 		Ch->GetCharacterMovement()->DisableMovement();
 	}
 	H->SetActorEnableCollision(false);
-	H->SetActorHiddenInGame(true);
+	const ACharacter* Character = Cast<ACharacter>(H);
+	const bool bSeatedMesh = Character && Character->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")) && InVehicle->IsA<AOdysseyVehicleBase>();
+	H->SetActorHiddenInGame(!bSeatedMesh);
 	FTransform Seat = InVehicle->GetActorTransform();
 	if (AOdysseyVehicleBase* VB = Cast<AOdysseyVehicleBase>(InVehicle))
 	{
-		Seat = VB->GetSeatTransform();
+		Seat = bSeatedMesh ? VB->GetSeatedCharacterTransform() : VB->GetSeatTransform();
 		VB->SetOccupant(H);
 	}
-	H->SetActorTransform(Seat, false, nullptr, ETeleportType::TeleportPhysics);
+	if (bSeatedMesh && InVehicle->IsA<AOdysseyExplorer>())
+	{
+		TransitShip = CastChecked<AOdysseyExplorer>(InVehicle);
+		TransitTime = 0.f;
+		bLeavingSeat = false;
+		H->Tags.AddUnique(TEXT("Odyssey.Aisle"));
+	}
+	else H->SetActorTransform(Seat, false, nullptr, ETeleportType::TeleportPhysics);
 	H->AttachToActor(InVehicle, FAttachmentTransformRules::KeepWorldTransform);
+}
+
+// Follow the clear central aisle, side-step in front of the stick, then back onto the cushion.
+// The same path runs in reverse toward the validated exit. Offsets are seat-local centimetres.
+void UOdysseyPossessionManager::AdvanceSeatTransition(float Dt)
+{
+	APawn* H = Home.Get();
+	AOdysseyExplorer* Ship = TransitShip.Get();
+	FText Reason;
+	if (!Ship || !H || H->GetAttachParentActor()!=Ship || GetCurrent()!=H ||
+		(!bLeavingSeat && !Ship->AOdysseyVehicleBase::CanPossess(PC(), Reason)))
+	{
+		TransitTime = -1.f;
+		TransitShip.Reset();
+		if (H) Unboard(Ship,LastSafeHome);
+		if (Ship && !H) Ship->SetOccupant(nullptr);
+		if (!Reason.IsEmpty()) Refuse(Reason);
+		return;
+	}
+	TransitTime += Dt;
+	constexpr float Duration = 2.36f;
+	const float T = FMath::Clamp(bLeavingSeat ? Duration - TransitTime : TransitTime, 0.f, Duration);
+	const FTransform Seat = Ship->GetSeatedCharacterTransform();
+	const FVector Start = Seat.InverseTransformPosition(LastSafeHome.GetLocation());
+	const FVector Aisle(-78,76,0), Forward(51,76,0), Turn(51,0,0);
+	auto Blend = [T](float From, float To) { return FMath::SmoothStep(From,To,T); };
+	FVector Point = FMath::Lerp(Start,Aisle,Blend(0,.48f));
+	Point = FMath::Lerp(Point,Forward,Blend(.36f,1.13f));
+	Point = FMath::Lerp(Point,Turn,Blend(1.08f,1.67f));
+	Point = FMath::Lerp(Point,FVector::ZeroVector,Blend(1.61f,2.13f));
+	FQuat Facing = FQuat::Slerp(LastSafeHome.GetRotation(),Seat.GetRotation(),Blend(0,.5f));
+	Facing *= FRotator(0,-38.f*(Blend(.9f,1.25f)-Blend(1.32f,1.62f)),0).Quaternion();
+	H->SetActorLocationAndRotation(Seat.TransformPosition(Point),Facing,false,nullptr,ETeleportType::TeleportPhysics);
+	if (T < 1.69f) H->Tags.AddUnique(TEXT("Odyssey.Aisle"));
+	else H->Tags.Remove(TEXT("Odyssey.Aisle"));
+	if (TransitTime < Duration) return;
+	TransitTime = -1.f;
+	TransitShip.Reset();
+	if (bLeavingSeat) Unboard(Ship,LastSafeHome);
+	else CompleteBoarding(Ship,Reason);
 }
 
 void UOdysseyPossessionManager::Unboard(APawn* InVehicle, const FTransform& At)
@@ -347,6 +415,7 @@ void UOdysseyPossessionManager::Unboard(APawn* InVehicle, const FTransform& At)
 	{
 		return;
 	}
+	H->Tags.Remove(TEXT("Odyssey.Aisle"));
 	H->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	H->SetActorLocationAndRotation(At.GetLocation(), FRotator(0, At.Rotator().Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
 	H->SetActorHiddenInGame(false);
@@ -485,6 +554,11 @@ void UOdysseyPossessionManager::TickComponent(float DeltaTime, ELevelTick TickTy
 	APlayerController* P = PC();
 	if (!P)
 	{
+		return;
+	}
+	if (TransitTime >= 0.f)
+	{
+		AdvanceSeatTransition(DeltaTime);
 		return;
 	}
 	APawn* Current = P->GetPawn();

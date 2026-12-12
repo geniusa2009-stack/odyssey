@@ -1,6 +1,6 @@
 // UOdysseyPossessionManager (on the player controller): decides whether the player may take a
 // controllable, performs it with the engine's APlayerController::Possess, boards / unboards the
-// character (hidden + attached to the seat while inside, placed at a validated exit point when
+// character (attached to the seat while inside, placed at a validated exit point when
 // leaving) and guarantees the player never loses control:
 //   * possession refused / failed        -> stays on the current pawn, reason kept for the HUD
 //   * vehicle destroyed while possessed  -> back to the character at a safe point (emergency exit)
@@ -32,7 +32,7 @@ public:
 	// The manager of the player controlling (or owning) this pawn / controller.
 	static UOdysseyPossessionManager* FindFor(const AActor* PawnOrController);
 
-	// Board a vehicle (the character hides in the seat) and take control of it.
+	// True accepts a boarding request. Explorer transfers control after the seated pose settles.
 	UFUNCTION(BlueprintCallable, Category = "Odyssey|Possession") bool EnterVehicle(APawn* Vehicle, FText& OutReason);
 	// Fly a remote vehicle (drone) while the character stays where it is.
 	UFUNCTION(BlueprintCallable, Category = "Odyssey|Possession") bool PossessRemote(APawn* Target, FText& OutReason);
@@ -66,6 +66,8 @@ private:
 	APlayerController* PC() const;
 	bool PossessChecked(APawn* Target, FText& OutReason);
 	void Board(APawn* Vehicle);
+	bool CompleteBoarding(APawn* Target, FText& OutReason);
+	void AdvanceSeatTransition(float Dt);
 	void Unboard(APawn* Vehicle, const FTransform& At);
 	bool FindExit(APawn* Vehicle, FTransform& Out) const;
 	bool IsSpotFree(const FVector& Loc, const AActor* Ignore) const;
@@ -82,4 +84,7 @@ private:
 	int32 Transitions = 0;
 	int32 Recoveries = 0;
 	float SinceCheck = 0.f;
+	TWeakObjectPtr<class AOdysseyExplorer> TransitShip;
+	float TransitTime = -1.f;
+	bool bLeavingSeat = false;
 };

@@ -393,7 +393,7 @@ void FRun::Build()
 	{
 		if (Pawn() != Rover()) return EResult::Running;
 		if (Router()->GetContext() != EOdysseyControlContext::Rover) return EResult::Running;
-		Test->TestTrue(TEXT("pilot hidden inside the rover"), Hero->IsHidden());
+		Test->TestTrue(TEXT("pilot attached to the occupied rover"), Hero->GetAttachParentActor() == Rover());
 		Test->TestTrue(TEXT("rover occupied"), Rover()->IsOccupied());
 		Test->TestTrue(TEXT("input context switched"), Router()->GetContextSwitches() > ContextSwitchesAtStart);
 		const EOdysseyCameraKind K = Cam()->GetActiveKind();

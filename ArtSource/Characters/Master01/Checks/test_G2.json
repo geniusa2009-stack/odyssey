@@ -1,0 +1,82 @@
+[
+  {
+    "test": "Odyssey.Character.AvatarSpec",
+    "result": "Success",
+    "events": []
+  },
+  {
+    "test": "Odyssey.Character.MasterCharacter",
+    "result": "Success",
+    "events": [
+      "Master SK_M01_Flight helmet 0 triangles 43094/10770/5383/2690 sections 9/9/9/8",
+      "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0xafed39560",
+      "LogHttp: 0x6e7afc43900 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.00s",
+      "Master SK_M01_EVA helmet 2 triangles 46782/11642/5794/2872 sections 10/10/10/9",
+      "Master SK_M01_EVA helmet 1 triangles 46422/11554/5750/2850 sections 9/9/9/8",
+      "Master SK_M01_Field helmet 0 triangles 43462/10863/5429/2712 sections 9/9/9/8",
+      "Master SK_M01_Base helmet 0 triangles 34268/8564/4280/2138 sections 10/10/10/9",
+      "Master Rover_Pathfinder pelvis to cushion 9.01 cm",
+      "Master Aircraft_Skylark pelvis to cushion 9.01 cm"
+    ]
+  },
+  {
+    "test": "Odyssey.Gameplay.ExplorerTraversal",
+    "result": "Success",
+    "events": [
+      "Explorer G2 native mesh resources: 7563456 bytes across 47 unique parts",
+      "00 Walk across pad onto lift (2.12 s)",
+      "01 LiftPanel (0.62 s)",
+      "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0xafed39560",
+      "LogHttp: 0x6e7a1d59c00 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.00s",
+      "02 Ride lift to hatch (4.55 s)",
+      "03 OuterPanelUpper (0.02 s)",
+      "04 Hatch clear (1.57 s)",
+      "05 Enter airlock (1.88 s)",
+      "06 OuterPanelInside (0.03 s)",
+      "07 Hatch latched (1.57 s)",
+      "08 InnerPanelAft (0.03 s)",
+      "09 Inner door clear (0.88 s)",
+      "10 Pass inner seal (1.23 s)",
+      "11 Walk past systems lockers (0.82 s)",
+      "12 Approach flight deck (0.67 s)",
+      "13 Reach pilot seat (0.70 s)",
+      "Master throttle contact 0.00 cm, local palm X=-0.200 Y=-35.300 Z=-4.600 vs control X=-0.200 Y=-35.300 Z=-4.600",
+      "Master stick contact 0.00 cm, local palm X=26.000 Y=35.500 Z=-0.000 vs control X=26.000 Y=35.500 Z=-0.000",
+      "14 Possess from pilot seat (3.18 s)",
+      "15 ControlPower (0.23 s)",
+      "16 Systems self-test (3.00 s)",
+      "17 ControlMode (0.23 s)",
+      "18 ControlIgnition (0.23 s)",
+      "Master peak moving-control error 0.07 cm",
+      "19 Manual liftoff and control response (5.43 s)",
+      "20 Landing assist and touchdown (17.97 s)",
+      "21 Stand beside pilot seat (2.38 s)",
+      "22 Leave flight deck (0.68 s)",
+      "23 Return through systems (1.00 s)",
+      "24 InnerPanelFore (0.03 s)",
+      "25 Inner door open for egress (0.88 s)",
+      "26 Return to airlock (1.23 s)",
+      "27 InnerPanelAft (0.03 s)",
+      "28 Latch inner door (0.88 s)",
+      "29 OuterPanelInside (0.03 s)",
+      "30 Exterior hatch open (1.57 s)",
+      "31 Board lift for descent (1.88 s)",
+      "32 OuterPanelUpper (0.02 s)",
+      "33 Latch hatch for descent (1.57 s)",
+      "34 LiftPanel (0.03 s)",
+      "35 Ride lift down (4.55 s)",
+      "36 Walk back onto pad (1.27 s)",
+      "Explorer G2 traversal tick intervals: samples=3901 p50=0.892ms p95=1.072ms"
+    ]
+  },
+  {
+    "test": "Odyssey.Gameplay.LanderLanding",
+    "result": "Success",
+    "events": [
+      "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0xafed39560",
+      "LogHttp: 0x6e7afc40300 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.00s",
+      "LogHttp: URLSession:task:didCompleteWithError. Http request failed - Could not connect to the server. http://127.0.0.1:8000/api/v1/ready: 0xafed39560",
+      "LogHttp: 0x6e7afc45700 GET http://127.0.0.1:8000/api/v1/ready completed with reason 'ConnectionError' after 0.00s"
+    ]
+  }
+]

@@ -2,12 +2,22 @@
 #include "Misc/AutomationTest.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "OdysseyAvatarComponent.h"
+#include "OdysseyCrewAnimInstance.h"
+#include "OdysseyPossessionManager.h"
+#include "OdysseyRover.h"
+#include "Animation/MorphTarget.h"
+#include "OdysseyAircraft.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
 #include "UnrealClient.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "OdysseyExplorer.h"
@@ -57,11 +67,51 @@ struct FRun
     double Start=0, Boot=FPlatformTime::Seconds(), AltitudeAtLaunch=0;
     int32 Index=0;
     bool bIssued=false;
+    bool bWalkingShot=false;
+    double WorstGripError=0;
     TArray<double> TickIntervalsMs;
     double LastTickWall=0;
-    FString ScreenshotDir;
+    FString ScreenshotDir, PoseDir;
+    bool bRecordedPress=false, bEntering=false, bLandingShot=false;
+    // Capture actual component transforms even on the headless test runner.
+    // These are numerical pose samples, never labelled as rendered game frames.
+    void RecordPose(const TCHAR* Name) const
+    {
+        if (PoseDir.IsEmpty()) return;
+        const FTransform Vessel=Ship->GetActorTransform();
+        auto* Mesh=Hero->GetMesh();
+        const auto& Skeleton=Mesh->GetSkeletalMeshAsset()->GetRefSkeleton();
+        FString Csv(TEXT("type,name,x,y,z,qx,qy,qz,qw,scaleX,scaleY,scaleZ\n"));
+        auto Emit=[&](const TCHAR* Kind,const FString& Label,const FTransform& Value)
+        {
+            const auto L=Value.GetLocation(), S=Value.GetScale3D();
+            const auto Q=Value.GetRotation();
+            Csv+=FString::Printf(TEXT("%s,%s,%.6f,%.6f,%.6f,%.8f,%.8f,%.8f,%.8f,%.5f,%.5f,%.5f\n"),
+                Kind,*Label,L.X,L.Y,L.Z,Q.X,Q.Y,Q.Z,Q.W,S.X,S.Y,S.Z);
+        };
+        const FTransform Eye(Camera()->GetCameraRotation(),Camera()->GetCameraLocation());
+        Emit(TEXT("camera"),FString::SanitizeFloat(Camera()->GetFOVAngle()),Eye.GetRelativeTransform(Vessel));
+        Emit(TEXT("actor"),Hero->Avatar->GetHead() && PC->HiddenPrimitiveComponents.Contains(Hero->Avatar->GetHead()) ?
+            TEXT("local-head-hidden") : TEXT("all-visible"),Hero->GetActorTransform().GetRelativeTransform(Vessel));
+        for (int32 I=0;I<Skeleton.GetNum();++I)
+        {
+            FTransform Ref=FTransform::Identity;
+            for (int32 J=I;J!=INDEX_NONE;J=Skeleton.GetParentIndex(J)) Ref*=Skeleton.GetRefBonePose()[J];
+            const FString Key=Skeleton.GetBoneName(I).ToString();
+            Emit(TEXT("reference"),Key,Ref);
+            Emit(TEXT("pose"),Key,Mesh->GetBoneTransform(I).GetRelativeTransform(Vessel));
+        }
+        TInlineComponentArray<UStaticMeshComponent*> Modules(Ship.Get());
+        for (const auto* Item:Modules)
+            if (Item->GetStaticMesh() && Item->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Vehicles/Explorer")))
+                Emit(TEXT("module"),Item->GetName(),Item->GetComponentTransform().GetRelativeTransform(Vessel));
+        IFileManager::Get().MakeDirectory(*PoseDir,true);
+        if (!FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(PoseDir,FString(Name)+TEXT(".csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            Test->AddError(TEXT("Could not store pose trace"));
+    }
     void Photograph(const TCHAR* Name) const
     {
+        RecordPose(Name);
         if (!ScreenshotDir.IsEmpty())
         {
             IFileManager::Get().MakeDirectory(*ScreenshotDir,true);
@@ -69,7 +119,7 @@ struct FRun
         }
     }
     double Time() const {return Ship->GetWorld()->GetTimeSeconds();}
-    auto* Camera() const {return Cast<AOdysseyPlayerCameraManager>(PC->PlayerCameraManager);}
+    AOdysseyPlayerCameraManager* Camera() const {return Cast<AOdysseyPlayerCameraManager>(PC->PlayerCameraManager);}
     bool Fail(const FString& Why)
     {
         if (PC.IsValid()) PC->InputRouter->TestInput().Reset();
@@ -119,7 +169,8 @@ struct FRun
                 Ship->Generation,static_cast<unsigned long long>(Bytes),Count));
             Hero->EnableInput(PC.Get());
             Hero->SetActorLocation(Ship->GetActorTransform().TransformPosition(FVector(-510,39,-661)),false,nullptr,ETeleportType::TeleportPhysics);
-            Camera()->SetProfile(TEXT("char_first"));
+            Camera()->SetProfile(TEXT("char_third"));
+            PC->SetControlRotation(Ship->GetActorTransform().TransformVector(FVector::UpVector).Rotation());
             Start=Time();
             return false;
         }
@@ -128,6 +179,24 @@ struct FRun
         if (LastTickWall>0) TickIntervalsMs.Add((Wall-LastTickWall)*1000.);
         LastTickWall=Wall;
         const double Elapsed=Time()-Start;
+        if (Index==0 && Elapsed<.8) return false;
+        if (Index==0 && !bWalkingShot && Elapsed>1.12)
+        {
+            if (!Hero->Avatar->HasCrewBody() || Hero->Avatar->IsUsingPlaceholder() ||
+                !Cast<UOdysseyCrewAnimInstance>(Hero->GetMesh()->GetAnimInstance())) return Fail(TEXT("Master body or animation unavailable"));
+            if (Hero->IsHidden() || Hero->GetMesh()->bOwnerNoSee || PC->HiddenPrimitiveComponents.Contains(Hero->Avatar->GetHead()))
+                return Fail(TEXT("third person hides body or head"));
+            Photograph(TEXT("WalkingThirdPerson"));
+            bWalkingShot=true;
+        }
+        if (Index==1 && Camera()->GetActiveKind()!=EOdysseyCameraKind::CharacterFirstPerson)
+        {
+            Camera()->SetProfile(TEXT("char_first"));
+            return false;
+        }
+        if (Index==1 && Camera()->IsBlending()) return false;
+        if (Index==1 && (!PC->HiddenPrimitiveComponents.Contains(Hero->Avatar->GetHead()) || Hero->GetMesh()->bOwnerNoSee))
+            return Fail(TEXT("first person head/body isolation failed"));
         if (Elapsed>(S.Kind==EStep::Land?145:20)) return Fail(TEXT("timed out"));
         switch (S.Kind)
         {
@@ -165,6 +234,11 @@ struct FRun
             return Next();
         }
         case EStep::WaitLift:
+            if (!bRecordedPress && Elapsed>.27)
+            {
+                bRecordedPress=true;
+                Photograph(TEXT("FirstPersonLift"));
+            }
             if (FMath::Abs(Ship->LiftPosition()-S.X)>.001) return false;
             if (FMath::Abs(Ship->GetActorTransform().InverseTransformPosition(Hero->GetActorLocation()).X-(-510+630*S.X))>13)
                 return Fail(TEXT("character was not carried by the lift"));
@@ -172,10 +246,46 @@ struct FRun
         case EStep::WaitInner:return FMath::Abs(Ship->InnerPosition()-S.X)<.001?Next():false;
         case EStep::WaitOuter:return FMath::Abs(Ship->HatchPosition()-S.X)<.001?Next():false;
         case EStep::Seat:
-            if (!bIssued) { bIssued=true; if (!PC->InputRouter->DispatchAction(EOdysseyControlAction::EnterExit)) return Fail(TEXT("seat refused boarding")); }
+        {
+            if (!bIssued)
+            {
+                bIssued=true;
+                if (!PC->InputRouter->DispatchAction(EOdysseyControlAction::EnterExit)) return Fail(TEXT("seat refused boarding"));
+                if (PC->GetPawn()!=Hero.Get()) return Fail(TEXT("authority moved before boarding"));
+            }
+            if (!bEntering && Elapsed>1.36)
+            {
+                bEntering=true;
+                RecordPose(TEXT("SeatApproach"));
+            }
+            if (Elapsed<2.28 && PC->GetPawn()!=Hero.Get()) return Fail(TEXT("authority moved before hands settled"));
             if (PC->GetPawn()!=Ship.Get() || Camera()->GetActiveKind()!=EOdysseyCameraKind::RocketCockpit || Camera()->IsBlending()) return false;
+            if (Elapsed<.85) return false;
+            if (Hero->IsHidden() || Hero->GetAttachParentActor()!=Ship.Get() || Ship->GetOccupant()!=Hero.Get())
+                return Fail(TEXT("pilot is not physically present"));
+            if (!PC->HiddenPrimitiveComponents.Contains(Hero->Avatar->GetHead()) || Hero->GetMesh()->bOwnerNoSee)
+                return Fail(TEXT("cockpit camera is missing head isolation or body"));
+            for (int32 Hand=0; Hand<2; ++Hand)
+            {
+                const FVector Palm=Hero->GetMesh()->GetSocketLocation(Hand?TEXT("middle_01_r"):TEXT("middle_01_l"));
+                const FVector Grip=Ship->PilotGripWorld(Hand==1);
+                const double Error=FVector::Dist(Grip,Palm);
+                Test->AddInfo(FString::Printf(TEXT("Master %s contact %.2f cm, local palm %s vs control %s"),
+                    Hand?TEXT("stick"):TEXT("throttle"),Error,*Hero->GetActorTransform().InverseTransformPosition(Palm).ToString(),
+                    *Hero->GetActorTransform().InverseTransformPosition(Grip).ToString()));
+                WorstGripError=FMath::Max(Error,WorstGripError);
+            }
+            if (WorstGripError>3.) return Fail(TEXT("seated hand contact exceeds 3 cm"));
+            const FVector Eyes=(Hero->GetMesh()->GetSocketLocation(TEXT("eye_l"))+
+                Hero->GetMesh()->GetSocketLocation(TEXT("eye_r")))*.5;
+            const FVector Elbow=Hero->GetActorTransform().InverseTransformPosition(Hero->GetMesh()->GetSocketLocation(TEXT("lowerarm_l")));
+            const double CameraError=FVector::Distance(Eyes,Camera()->GetCameraLocation());
+            Test->AddInfo(FString::Printf(TEXT("Master camera to eyes %.2f cm, left elbow local %s"),CameraError,*Elbow.ToString()));
+            if (CameraError>5.) return Fail(TEXT("camera behind crew eye line"));
+            if (Elbow.X< -12. && FMath::Abs(Elbow.Y)<33.) return Fail(TEXT("elbow overlaps seat back"));
             if (FVector::Dist(Camera()->GetCameraLocation(),Ship->SocketWorld(TEXT("PilotEye")))>5) return Fail(TEXT("cockpit eye differs from authored socket"));
             return Next();
+        }
         case EStep::Control:
         {
             UStaticMeshComponent* Lever=nullptr;
@@ -186,6 +296,7 @@ struct FRun
             FRotator Aim=Frame.UnrotateVector(Lever->Bounds.Origin-Ship->SocketWorld(TEXT("PilotEye"))).Rotation();
             Camera()->Recenter(); Camera()->AddLookInput(FVector2D(Aim.Yaw,Aim.Pitch));
             if (Elapsed<.22) return false;
+            if (Index==15) Photograph(TEXT("HandsOnControls"));
             if (!PC->InputRouter->DispatchAction(EOdysseyControlAction::Interact)) return Fail(TEXT("gaze action did not reach control"));
             return Next();
         }
@@ -197,9 +308,21 @@ struct FRun
             auto& Input=PC->InputRouter->TestInput();
             Input.Axes[(int32)EOdysseyVehicleAxis::Throttle]=1;
             const double Rise=Ship->GetAltitudeM()-AltitudeAtLaunch;
+            for (int32 Hand=0; Hand<2; ++Hand)
+            {
+                const FVector Palm=Hero->GetMesh()->GetSocketLocation(Hand?TEXT("middle_01_r"):TEXT("middle_01_l"));
+                WorstGripError=FMath::Max(WorstGripError,FVector::Dist(Palm,Ship->PilotGripWorld(Hand==1)));
+            }
             Input.Axes[(int32)EOdysseyVehicleAxis::Yaw]=Rise>3?.12f:0;
             if (Rise<24) return false;
             Input.Reset();
+            Test->AddInfo(FString::Printf(TEXT("Master peak moving-control error %.2f cm"),WorstGripError));
+            if (!bLandingShot)
+            {
+                bLandingShot=true;
+                RecordPose(TEXT("Flight"));
+            }
+            if (WorstGripError>4.) return Fail(TEXT("moving grip contact lost"));
             if (Ship->GetSpeedMs()<1 || Ship->GetContact()!=EOdysseyContactState::Airborne) return Fail(TEXT("manual flight dynamics failed"));
             if (!PC->InputRouter->DispatchAction(EOdysseyControlAction::CycleCamera) || Camera()->GetActiveKind()==EOdysseyCameraKind::RocketCockpit) return Fail(TEXT("external camera unavailable"));
             Camera()->SetProfile(TEXT("cockpit"));
@@ -212,7 +335,12 @@ struct FRun
             if (Ship->IsIgnited()) PC->InputRouter->DispatchAction(EOdysseyControlAction::EngineToggle);
             return Next();
         case EStep::Exit:
-            if (!PC->InputRouter->DispatchAction(EOdysseyControlAction::EnterExit) || PC->GetPawn()!=Hero.Get()) return Fail(TEXT("seat exit refused"));
+            if (!bIssued)
+            {
+                bIssued=true;
+                if (!PC->InputRouter->DispatchAction(EOdysseyControlAction::EnterExit) || PC->GetPawn()!=Hero.Get()) return Fail(TEXT("seat exit refused"));
+            }
+            if (Hero->GetAttachParentActor() || !Hero->GetActorEnableCollision()) return false;
             if (FVector::Dist(Hero->GetActorLocation(),Ship->SocketWorld(TEXT("StandFromSeat")))>12) return Fail(TEXT("exit missed cabin socket"));
             return Next();
         case EStep::Done:
@@ -236,7 +364,137 @@ bool FOdysseyExplorerTraversal::RunTest(const FString&)
     auto Run=MakeShared<ExplorerTraversal::FRun>();
     Run->Test=this;
     FParse::Value(FCommandLine::Get(),TEXT("ExplorerEvidenceDir="),Run->ScreenshotDir);
+    FParse::Value(FCommandLine::Get(),TEXT("CrewPoseDir="),Run->PoseDir);
     ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Run](){return Run->Tick();}));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyMasterCharacter,"Odyssey.Character.MasterCharacter",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
+
+bool FOdysseyMasterCharacter::RunTest(const FString&)
+{
+    struct FCheck
+    {
+        int32 Stage=0;
+        double Started=FPlatformTime::Seconds(), Changed=0;
+        TWeakObjectPtr<AOdysseyPlayerCharacter> Player;
+        TWeakObjectPtr<APlayerController> Controller;
+        TWeakObjectPtr<AOdysseyVehicleBase> Vehicles[2];
+        FTransform Start;
+    };
+    auto Check=MakeShared<FCheck>();
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this,Check]()
+    {
+        if (FPlatformTime::Seconds()-Check->Started>35)
+        {
+            AddError(FString::Printf(TEXT("Master fixture stalled at stage %d"),Check->Stage));
+            return true;
+        }
+        if (Check->Stage==0)
+        {
+            for (const auto& Context:GEngine->GetWorldContexts())
+            {
+                auto* W=Context.World();
+                if (!W || !W->IsGameWorld() || W->GetTimeSeconds()<3) continue;
+                auto* PC=W->GetFirstPlayerController();
+                auto* Player=PC?Cast<AOdysseyPlayerCharacter>(PC->GetPawn()):nullptr;
+                if (!Player || !Player->Avatar->HasCrewBody()) continue;
+                Check->Controller=PC;
+                Check->Player=Player;
+                Check->Start=Player->GetActorTransform();
+                for (TActorIterator<AOdysseyRover> It(W);It;++It) Check->Vehicles[0]=*It;
+                for (TActorIterator<AOdysseyAircraft> It(W);It;++It) Check->Vehicles[1]=*It;
+                auto* Body=Player->GetMesh();
+                auto* Head=Player->Avatar->GetHead();
+                TestNotNull(TEXT("native crew animation"),Cast<UOdysseyCrewAnimInstance>(Body->GetAnimInstance()));
+                TestTrue(TEXT("authored animation blueprint loaded"),Body->GetAnimInstance() &&
+                    Body->GetAnimInstance()->GetClass()->GetName()==TEXT("ABP_M01_C"));
+                TestEqual(TEXT("shared rig"),Body->GetSkeletalMeshAsset()->GetSkeleton(),Head->GetSkeletalMeshAsset()->GetSkeleton());
+                TestEqual(TEXT("55 joints"),Body->GetNumBones(),55);
+                for (const FName Key : {FName("Blink_L"),FName("Blink_R"),FName("Smile"),FName("Concern"),FName("JawOpen"),FName("Rounded")})
+                    TestNotNull(*Key.ToString(),Head->GetSkeletalMeshAsset()->FindMorphTarget(Key));
+                Player->Avatar->SetExpression(.4f,.1f,.17f,.04f);
+                TestTrue(TEXT("speech control"),FMath::IsNearlyEqual(Head->GetMorphTarget(TEXT("JawOpen")),.17f));
+                Player->Avatar->SetExpression(0,0,0,0);
+                Check->Stage=1;
+                Check->Changed=W->GetTimeSeconds();
+                return false;
+            }
+            return false;
+        }
+        auto* Hero=Check->Player.Get();
+        auto* PC=Check->Controller.Get();
+        if (!Hero || !PC) { AddError(TEXT("lost test character")); return true; }
+        const double Now=Hero->GetWorld()->GetTimeSeconds();
+        if (Now-Check->Changed<.6) return false;
+        auto* Avatar=Hero->Avatar.Get();
+        auto* Body=Hero->GetMesh();
+        FText Reason;
+        auto* Possession=UOdysseyPossessionManager::FindFor(PC);
+        if (Check->Stage<=5)
+        {
+            const EOdysseyOutfit Suits[]={EOdysseyOutfit::Flight,EOdysseyOutfit::EVA,EOdysseyOutfit::EVA,EOdysseyOutfit::Field,EOdysseyOutfit::Base,EOdysseyOutfit::Flight};
+            const EOdysseyHelmet Shells[]={EOdysseyHelmet::Off,EOdysseyHelmet::Sealed,EOdysseyHelmet::Open,EOdysseyHelmet::Off,EOdysseyHelmet::Off,EOdysseyHelmet::Off};
+            const int32 Idx=Check->Stage-1;
+            if (Avatar->GetOutfit()!=Suits[Idx] || Avatar->GetHelmet()!=Shells[Idx]) return false;
+            TestFalse(TEXT("native tailored body active"),Avatar->IsUsingPlaceholder());
+            TestTrue(TEXT("outfit retained anim graph"),Body->GetAnimInstance()!=nullptr);
+            TInlineComponentArray<USkeletalMeshComponent*> Parts(Hero);
+            int32 Triangles[4]={},Sections[4]={};
+            int32 VisibleParts=0;
+            for (auto* Part:Parts)
+            {
+                const auto* Mesh=Part->GetSkeletalMeshAsset();
+                if (!Mesh || !Part->IsVisible()) continue;
+                ++VisibleParts;
+                const auto* Data=Mesh->GetResourceForRendering();
+                TestTrue(TEXT("same skeleton after switching"),Body->GetSkeletalMeshAsset()->GetSkeleton()==Mesh->GetSkeleton());
+                if (!Data || Data->LODRenderData.Num()!=4) { AddError(TEXT("Missing runtime LODs")); return true; }
+                for (int32 Lod=0;Lod<4;++Lod)
+                    for (const auto& S:Data->LODRenderData[Lod].RenderSections)
+                    {
+                        Triangles[Lod]+=S.NumTriangles;
+                        ++Sections[Lod];
+                    }
+            }
+            TestEqual(TEXT("complete outfit with helmet/hair policy"),VisibleParts,Idx==1?4:3);
+            AddInfo(FString::Printf(TEXT("Master %s helmet %d triangles %d/%d/%d/%d sections %d/%d/%d/%d"),
+                *Body->GetSkeletalMeshAsset()->GetName(),int32(Avatar->GetHelmet()),Triangles[0],Triangles[1],Triangles[2],Triangles[3],
+                Sections[0],Sections[1],Sections[2],Sections[3]));
+            Avatar->Wear(Suits[Idx+1],Shells[Idx+1]);
+        }
+        else if (Check->Stage<=9)
+        {
+            const int32 Idx=(Check->Stage-6)/2;
+            auto* Vehicle=Check->Vehicles[Idx].Get();
+            if (!Vehicle || !Possession) { AddError(TEXT("missing Earth vehicle or possession system")); return true; }
+            if (Check->Stage%2==0)
+            {
+                if (Avatar->GetOutfit()!=EOdysseyOutfit::Flight) return false;
+                if (!Possession->EnterVehicle(Vehicle,Reason)) { AddError(Reason.ToString()); return true; }
+            }
+            else
+            {
+                TestTrue(TEXT("seated and visible"),PC->GetPawn()==Vehicle && Hero->GetAttachParentActor()==Vehicle && !Hero->IsHidden());
+                const FVector Cushion=Vehicle->GetSeatTransform().GetLocation();
+                const FVector Hip=Body->GetSocketLocation(TEXT("pelvis"));
+                const double Gap=FVector::Distance(Cushion,Hip);
+                TestTrue(TEXT("seated pelvis within 14 cm of cushion"),Gap<14.);
+                AddInfo(FString::Printf(TEXT("Master %s pelvis to cushion %.2f cm"),*Vehicle->GetName(),Gap));
+                if (!Possession->ExitToCharacter(Reason,true)) { AddError(Reason.ToString()); return true; }
+                TestTrue(TEXT("control and capsule returned"),PC->GetPawn()==Hero && Hero->GetActorEnableCollision() && !Hero->GetAttachParentActor());
+            }
+        }
+        else
+        {
+            Hero->SetActorTransform(Check->Start,false,nullptr,ETeleportType::TeleportPhysics);
+            return true;
+        }
+        Check->Stage++;
+        Check->Changed=Now;
+        return false;
+    }));
     return true;
 }
 #endif

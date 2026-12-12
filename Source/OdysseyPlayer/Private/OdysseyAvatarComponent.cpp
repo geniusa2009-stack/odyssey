@@ -11,6 +11,11 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "OdysseyAccountSubsystem.h"
 #include "OdysseyCharacterSettings.h"
+#include "OdysseyCrewAnimInstance.h"
+#include "OdysseyPlayerCharacter.h"
+#include "OdysseyPlayerCameraManager.h"
+#include "OdysseyVehicleBase.h"
+#include "GameFramework/PlayerController.h"
 #include "OdysseySaveSubsystem.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -18,6 +23,22 @@ DEFINE_LOG_CATEGORY_STATIC(LogOdysseyAvatar, Log, All);
 
 namespace
 {
+	FSoftObjectPath CrewPath(const TCHAR* Part)
+	{
+		return FSoftObjectPath(FString::Printf(TEXT("/Game/Characters/Master01/Meshes/SK_M01_%s.SK_M01_%s"), Part, Part));
+	}
+
+	const TCHAR* OutfitName(EOdysseyOutfit Outfit)
+	{
+		switch (Outfit)
+		{
+		case EOdysseyOutfit::EVA: return TEXT("EVA");
+		case EOdysseyOutfit::Field: return TEXT("Field");
+		case EOdysseyOutfit::Base: return TEXT("Base");
+		default: return TEXT("Flight");
+		}
+	}
+
 	// Engine basic-shape material colour parameter.
 	const FName ShapeColorParam(TEXT("Color"));
 
@@ -76,6 +97,14 @@ void UOdysseyAvatarComponent::BeginPlay()
 
 void UOdysseyAvatarComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (HiddenFor.IsValid())
+	{
+		for (auto* Part : {Head.Get(), Hair.Get(), HelmetShell.Get(), Visor.Get()})
+			HiddenFor->HiddenPrimitiveComponents.Remove(Part);
+	}
+	HiddenFor.Reset();
+	bLocalHeadHidden = false;
+	if (WardrobeHandle.IsValid()) WardrobeHandle->CancelHandle();
 	if (LoadHandle.IsValid())
 	{
 		LoadHandle->CancelHandle();
@@ -135,6 +164,11 @@ void UOdysseyAvatarComponent::RequestMesh()
 	}
 	if (LoadHandle.IsValid() && LoadHandle->IsLoadingInProgress()) return;
 	TArray<FSoftObjectPath> Paths { Config->PlayerMesh.ToSoftObjectPath() };
+	if (Config->PlayerMesh.ToSoftObjectPath() == CrewPath(TEXT("Flight")))
+	{
+		Paths.Add(CrewPath(TEXT("Head")));
+		Paths.Add(CrewPath(TEXT("Hair")));
+	}
 	if (!Config->PlayerAnimClass.IsNull()) Paths.Add(Config->PlayerAnimClass.ToSoftObjectPath());
 	// Placeholder while the mesh streams in (it may live in a later Play Asset Delivery pack).
 	if (Config->bPlaceholderWhenNoMesh) BuildPlaceholder();
@@ -143,7 +177,7 @@ void UOdysseyAvatarComponent::RequestMesh()
 
 void UOdysseyAvatarComponent::OnMeshLoaded()
 {
-	LoadHandle.Reset();
+	const TSharedPtr<FStreamableHandle> KeepAlive = MoveTemp(LoadHandle);
 	const UOdysseyCharacterSettings* Config = GetDefault<UOdysseyCharacterSettings>();
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
 	USkeletalMesh* Mesh = Config->PlayerMesh.Get();
@@ -159,9 +193,159 @@ void UOdysseyAvatarComponent::OnMeshLoaded()
 	{
 		Body->SetAnimInstanceClass(Anim);
 	}
+	else if (Config->PlayerMesh.ToSoftObjectPath() == CrewPath(TEXT("Flight")))
+	{
+		Body->SetAnimInstanceClass(UOdysseyCrewAnimInstance::StaticClass());
+	}
 	ClearPlaceholder();
+	if (Config->PlayerMesh.ToSoftObjectPath() == CrewPath(TEXT("Flight")))
+	{
+		AttachCrewParts();
+	}
 	ApplyColors();
 	ApplyLod();
+}
+
+void UOdysseyAvatarComponent::AttachCrewParts()
+{
+	auto* Character = CastChecked<ACharacter>(GetOwner());
+	auto* Body = Character->GetMesh();
+	auto* FaceAsset = Cast<USkeletalMesh>(CrewPath(TEXT("Head")).ResolveObject());
+	auto* HairAsset = Cast<USkeletalMesh>(CrewPath(TEXT("Hair")).ResolveObject());
+	if (!FaceAsset || !HairAsset) return;
+	auto CreatePart = [&](const TCHAR* Name, USkeletalMesh* Asset)
+	{
+		auto* Part = NewObject<USkeletalMeshComponent>(Character, FName(Name));
+		Part->SetupAttachment(Body);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCanEverAffectNavigation(false);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetSkeletalMeshAsset(Asset);
+		Part->RegisterComponent();
+		Part->SetLeaderPoseComponent(Body);
+		Part->bSyncAttachParentLOD = true;
+		return Part;
+	};
+	Head = CreatePart(TEXT("CrewHead"), FaceAsset);
+	Hair = CreatePart(TEXT("CrewHair"), HairAsset);
+	HelmetShell = CreatePart(TEXT("CrewHelmet"), nullptr);
+	Visor = CreatePart(TEXT("CrewVisor"), nullptr);
+	Body->ComponentTags.AddUnique(TEXT("Odyssey.Seated"));
+	Body->SetOwnerNoSee(false);
+	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	// Use the reference toe direction to accommodate the FBX scene basis without moving the capsule.
+	const FReferenceSkeleton& Skeleton = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+	auto Rest = [&](FName Bone)
+	{
+		FTransform Transform = FTransform::Identity;
+		for (int32 Index = Skeleton.FindBoneIndex(Bone); Index != INDEX_NONE; Index = Skeleton.GetParentIndex(Index))
+			Transform *= Skeleton.GetRefBonePose()[Index];
+		return Transform.GetLocation();
+	};
+	const FVector Toes = (Rest(TEXT("ball_l")) + Rest(TEXT("ball_r"))) - (Rest(TEXT("foot_l")) + Rest(TEXT("foot_r")));
+	Body->SetRelativeRotation(FRotator(0, -Toes.Rotation().Yaw, 0));
+	if (auto* Vehicle = Cast<AOdysseyVehicleBase>(Character->GetAttachParentActor()))
+	{
+		Character->SetActorTransform(Vehicle->GetSeatedCharacterTransform(), false, nullptr, ETeleportType::TeleportPhysics);
+		Character->SetActorHiddenInGame(false);
+	}
+	if (RequestedOutfit != CurrentOutfit || RequestedHelmet != CurrentHelmet) Wear(RequestedOutfit, RequestedHelmet);
+	if (const auto* Player = Cast<AOdysseyPlayerCharacter>(Character)) UpdateLocalView(Player->bFirstPersonView);
+}
+
+void UOdysseyAvatarComponent::Wear(EOdysseyOutfit Outfit, EOdysseyHelmet Helmet)
+{
+	RequestedOutfit = Outfit;
+	RequestedHelmet = Helmet;
+	if (!HasCrewBody()) return;
+	if (WardrobeHandle.IsValid()) WardrobeHandle->CancelHandle();
+	TArray<FSoftObjectPath> Paths { CrewPath(OutfitName(Outfit)) };
+	if (Helmet != EOdysseyHelmet::Off) Paths.Add(CrewPath(TEXT("Helmet")));
+	if (Helmet == EOdysseyHelmet::Sealed) Paths.Add(CrewPath(TEXT("Visor")));
+	WardrobeHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths,
+		FStreamableDelegate::CreateUObject(this, &UOdysseyAvatarComponent::OutfitReady));
+}
+
+void UOdysseyAvatarComponent::OutfitReady()
+{
+	const TSharedPtr<FStreamableHandle> KeepAlive = MoveTemp(WardrobeHandle);
+	auto* Body = CastChecked<ACharacter>(GetOwner())->GetMesh();
+	auto* Garment = Cast<USkeletalMesh>(CrewPath(OutfitName(RequestedOutfit)).ResolveObject());
+	auto* Shell = RequestedHelmet != EOdysseyHelmet::Off ? Cast<USkeletalMesh>(CrewPath(TEXT("Helmet")).ResolveObject()) : nullptr;
+	auto* Glass = RequestedHelmet == EOdysseyHelmet::Sealed ? Cast<USkeletalMesh>(CrewPath(TEXT("Visor")).ResolveObject()) : nullptr;
+	if (!Garment || (RequestedHelmet != EOdysseyHelmet::Off && !Shell) || (RequestedHelmet == EOdysseyHelmet::Sealed && !Glass))
+	{
+		UE_LOG(LogOdysseyAvatar, Warning, TEXT("Could not stream complete crew outfit. Keeping previous fit."));
+		return;
+	}
+	Body->EmptyOverrideMaterials();
+	Body->SetSkeletalMesh(Garment, false);
+	HelmetShell->SetSkeletalMeshAsset(Shell);
+	Visor->SetSkeletalMeshAsset(Glass);
+	for (auto* Part : {Head.Get(), Hair.Get(), HelmetShell.Get(), Visor.Get()})
+		Part->SetLeaderPoseComponent(Body, true);
+	Hair->SetVisibility(!Shell);
+	CurrentOutfit = RequestedOutfit;
+	CurrentHelmet = RequestedHelmet;
+	ApplyColors();
+	ApplyLod();
+}
+
+void UOdysseyAvatarComponent::UpdateLocalView(bool bFirstPerson)
+{
+	if (!Head) return;
+	const auto* Character = CastChecked<ACharacter>(GetOwner());
+	const auto* Vehicle = Cast<AOdysseyVehicleBase>(Character->GetAttachParentActor());
+	auto* PC = Cast<APlayerController>(Vehicle ? Vehicle->GetController() : Character->GetController());
+	const auto* Camera = PC ? Cast<AOdysseyPlayerCameraManager>(PC->PlayerCameraManager) : nullptr;
+	const bool bCockpit = Vehicle && Camera && (Camera->GetActiveKind() == EOdysseyCameraKind::RocketCockpit ||
+		Camera->GetActiveKind() == EOdysseyCameraKind::VehicleCockpit);
+	const bool bInTransit = Vehicle && Character->GetController();
+	if (bInTransit) PC = Cast<APlayerController>(Character->GetController());
+	const bool bHide = PC && PC->IsLocalController() && (Vehicle && !bInTransit ? bCockpit : bFirstPerson);
+	if (bLocalHeadHidden == bHide && (!bHide || HiddenFor.Get() == PC)) return;
+	for (auto* Part : {Head.Get(), Hair.Get(), HelmetShell.Get(), Visor.Get()})
+	{
+		if (HiddenFor.IsValid()) HiddenFor->HiddenPrimitiveComponents.Remove(Part);
+		if (bHide) PC->HiddenPrimitiveComponents.AddUnique(Part);
+	}
+	HiddenFor = bHide ? PC : nullptr;
+	bLocalHeadHidden = bHide;
+}
+
+void UOdysseyAvatarComponent::SetExpression(float Smile, float Concern, float JawOpen, float Rounded)
+{
+	if (!Head) return;
+	Head->SetMorphTarget(TEXT("Smile"), FMath::Clamp(Smile, 0.f, 1.f));
+	Head->SetMorphTarget(TEXT("Concern"), FMath::Clamp(Concern, 0.f, 1.f));
+	Head->SetMorphTarget(TEXT("JawOpen"), FMath::Clamp(JawOpen, 0.f, 1.f));
+	Head->SetMorphTarget(TEXT("Rounded"), FMath::Clamp(Rounded, 0.f, 1.f));
+}
+
+void UOdysseyAvatarComponent::ReachFor(const FVector& WorldTarget)
+{
+	ReachPoint = WorldTarget;
+	ReachTime = .65f;
+}
+
+bool UOdysseyAvatarComponent::GetReach(FVector& Target, float& Alpha) const
+{
+	Target = ReachPoint;
+	Alpha = FMath::Clamp(FMath::Min(ReachTime, .65f - ReachTime) / .23f, 0.f, 1.f);
+	return Alpha > 0.f;
+}
+
+void UOdysseyAvatarComponent::UpdateCrew(float DeltaTime, bool bFirstPerson)
+{
+	if (!Head) return;
+	UpdateLocalView(bFirstPerson);
+	ReachTime = FMath::Max(0.f, ReachTime - DeltaTime);
+	NextBlink -= DeltaTime;
+	if (NextBlink > .21f) return;
+	const float Blink = FMath::Clamp(FMath::Min((.21f - NextBlink) / .074f, NextBlink / .136f), 0.f, 1.f);
+	Head->SetMorphTarget(TEXT("Blink_L"), Blink);
+	Head->SetMorphTarget(TEXT("Blink_R"), Blink);
+	if (NextBlink <= 0.f) NextBlink = FMath::FRandRange(2.3f, 5.1f);
 }
 
 void UOdysseyAvatarComponent::BuildPlaceholder()
@@ -222,6 +406,37 @@ void UOdysseyAvatarComponent::ApplyColors()
 	USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
 	if (!Body) return;
 	const UOdysseyCharacterSettings* Config = GetDefault<UOdysseyCharacterSettings>();
+	if (HasCrewBody())
+	{
+		const FOdysseyAvatarSpec Defaults;
+		for (auto* Part : {Body, Head.Get(), Hair.Get(), HelmetShell.Get()})
+		{
+			if (!Part->GetSkeletalMeshAsset()) continue;
+			for (const TPair<FName, FString>& Slot : Config->SlotColorKeys)
+			{
+				const int32 Index = Part->GetMaterialIndex(Slot.Key);
+				const FString* Hex = Spec.Find(Slot.Value);
+				const FString* Default = Defaults.Find(Slot.Value);
+				if (Index == INDEX_NONE || !Hex || !Default) continue;
+				UMaterialInterface* Base = Part->GetSkeletalMeshAsset()->GetMaterials()[Index].MaterialInterface;
+#if PLATFORM_ANDROID || PLATFORM_IOS
+				if (Slot.Key == TEXT("Skin") || Slot.Key == TEXT("Suit"))
+				{
+					const FString Path = FString::Printf(TEXT("/Game/Characters/Master01/Materials/MI_M01_%sLite.MI_M01_%sLite"),
+						*Slot.Key.ToString(), *Slot.Key.ToString());
+					if (auto* Lite = LoadObject<UMaterialInterface>(nullptr, *Path)) Base = Lite;
+				}
+#endif
+				Part->SetMaterial(Index, Base);
+				if (*Hex == *Default) continue;
+				if (auto* MID = Part->CreateDynamicMaterialInstance(Index, Base))
+				{
+					MID->SetVectorParameterValue(Config->ColorParameter, FOdysseyAvatarSpec::ParseColor(*Hex, White));
+				}
+			}
+		}
+		return;
+	}
 	for (const TPair<FName, FString>& Slot : Config->SlotColorKeys)
 	{
 		const int32 Index = Body->GetMaterialIndex(Slot.Key);
@@ -243,8 +458,12 @@ void UOdysseyAvatarComponent::ApplyLod()
 	const EOdysseyQualityPreset Preset = Settings ? Settings->GetSettings().Preset : EOdysseyQualityPreset::Auto;
 	const bool bMobile = PLATFORM_ANDROID || PLATFORM_IOS;
 	const int32 LodCount = Body->GetSkeletalMeshAsset()->GetLODNum();
-	Body->bOverrideMinLod = true;
-	Body->SetMinLOD(FMath::Clamp(MinLodForPreset(Preset, bMobile), 0, FMath::Max(0, LodCount - 1)));
+	const int32 Floor = HasCrewBody() && bMobile ? 2 : MinLodForPreset(Preset, bMobile);
+	for (auto* Part : {Body, Head.Get(), Hair.Get(), HelmetShell.Get(), Visor.Get()})
+	{
+		if (!Part || !Part->GetSkeletalMeshAsset()) continue;
+		Part->OverrideMinLOD(FMath::Clamp(Floor, 0, FMath::Max(0, LodCount - 1)));
+	}
 }
 
 void UOdysseyAvatarComponent::HandleSettingsChanged()

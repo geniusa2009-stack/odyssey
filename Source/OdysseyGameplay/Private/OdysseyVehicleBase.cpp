@@ -630,6 +630,13 @@ void AOdysseyVehicleBase::RepairForTests()
 	SetPower(EOdysseyPowerState::Off);
 }
 
+FTransform AOdysseyVehicleBase::GetSeatedCharacterTransform() const
+{
+	FQuat Frame = GetActorQuat();
+	GetPilotFrame(Frame);
+	return FTransform(Frame, GetSeatTransform().GetLocation() + Frame.GetUpVector() * 34.);
+}
+
 FTransform AOdysseyVehicleBase::GetSeatTransform() const
 {
 	return FTransform(SeatOffset) * GetActorTransform();
