@@ -1,5 +1,6 @@
 #include "OdysseyPossessionManager.h"
 #include "OdysseyExplorer.h"
+#include "OdysseyNomad.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -302,10 +303,10 @@ bool UOdysseyPossessionManager::ExitToCharacter(FText& OutReason, bool bForce)
 		if (!bRemote)
 		{
 			const auto* Ch = Cast<ACharacter>(H);
-			if (!bForce && V->IsA<AOdysseyExplorer>() && Ch && Ch->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")))
+			if (!bForce && (V->IsA<AOdysseyExplorer>() || V->IsA<AOdysseyNomad>()) && Ch && Ch->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")))
 			{
 				LastSafeHome = At;
-				TransitShip = CastChecked<AOdysseyExplorer>(V);
+				TransitShip = CastChecked<AOdysseyVehicleBase>(V);
 				TransitTime = 0.f;
 				bLeavingSeat = true;
 			}
@@ -357,9 +358,9 @@ void UOdysseyPossessionManager::Board(APawn* InVehicle)
 		Seat = bSeatedMesh ? VB->GetSeatedCharacterTransform() : VB->GetSeatTransform();
 		VB->SetOccupant(H);
 	}
-	if (bSeatedMesh && InVehicle->IsA<AOdysseyExplorer>())
+	if (bSeatedMesh && (InVehicle->IsA<AOdysseyExplorer>() || InVehicle->IsA<AOdysseyNomad>()))
 	{
-		TransitShip = CastChecked<AOdysseyExplorer>(InVehicle);
+		TransitShip = CastChecked<AOdysseyVehicleBase>(InVehicle);
 		TransitTime = 0.f;
 		bLeavingSeat = false;
 		H->Tags.AddUnique(TEXT("Odyssey.Aisle"));
@@ -373,7 +374,7 @@ void UOdysseyPossessionManager::Board(APawn* InVehicle)
 void UOdysseyPossessionManager::AdvanceSeatTransition(float Dt)
 {
 	APawn* H = Home.Get();
-	AOdysseyExplorer* Ship = TransitShip.Get();
+	AOdysseyVehicleBase* Ship = TransitShip.Get();
 	FText Reason;
 	if (!Ship || !H || H->GetAttachParentActor()!=Ship || GetCurrent()!=H ||
 		(!bLeavingSeat && !Ship->AOdysseyVehicleBase::CanPossess(PC(), Reason)))
@@ -443,6 +444,8 @@ bool UOdysseyPossessionManager::IsSpotFree(const FVector& Loc, const AActor* Ign
 
 bool UOdysseyPossessionManager::FindExit(APawn* InVehicle, FTransform& Out) const
 {
+	if (const auto* Nomad = Cast<AOdysseyNomad>(InVehicle))
+		return Nomad->FindCabinExit(Home.Get(), Out);
 	if (const AOdysseyExplorer* Explorer = Cast<AOdysseyExplorer>(InVehicle))
 	{
 		return Explorer->FindCabinExit(Home.Get(), Out);

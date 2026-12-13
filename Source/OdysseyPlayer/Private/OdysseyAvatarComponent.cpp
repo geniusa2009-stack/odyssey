@@ -397,7 +397,7 @@ void UOdysseyAvatarComponent::UpdateLocalView(bool bFirstPerson)
 	auto* PC = Cast<APlayerController>(Vehicle ? Vehicle->GetController() : Character->GetController());
 	const auto* Camera = PC ? Cast<AOdysseyPlayerCameraManager>(PC->PlayerCameraManager) : nullptr;
 	const bool bCockpit = Vehicle && Camera && (Camera->GetActiveKind() == EOdysseyCameraKind::RocketCockpit ||
-		Camera->GetActiveKind() == EOdysseyCameraKind::VehicleCockpit);
+		(Camera->GetActiveKind() == EOdysseyCameraKind::VehicleCockpit && Camera->GetActiveProfileId() != TEXT("passenger")));
 	const bool bInTransit = Vehicle && Character->GetController();
 	if (bInTransit) PC = Cast<APlayerController>(Character->GetController());
 	const bool bHide = PC && PC->IsLocalController() && (Vehicle && !bInTransit ? bCockpit : bFirstPerson);

@@ -65,6 +65,14 @@ void UOdysseyInputBindings::DefaultBindings(TArray<FOdysseyActionKey>& Acts, TAr
 	Act(Acts, C::Rover, A::ParkingBrakeToggle, EKeys::P);
 	Act(Acts, C::Rover, A::ReverseToggle, EKeys::R);
 	Act(Acts, C::Rover, A::AutopilotToggle, EKeys::Y);
+	Act(Acts, C::Rover, A::Interact, EKeys::E);
+	Act(Acts, C::Rover, A::SystemsToggle, EKeys::H);
+	Act(Acts, C::Rover, A::StabilizeToggle, EKeys::T);
+	Act(Acts, C::Rover, A::ReturnToOrigin, EKeys::B);
+	Act(Acts, C::Rover, A::ModeCycle, EKeys::V);
+	Act(Acts, C::Rover, A::Interact, EKeys::Gamepad_FaceButton_Right);
+	Act(Acts, C::Rover, A::SystemsToggle, EKeys::Gamepad_DPad_Up);
+	Act(Acts, C::Rover, A::StabilizeToggle, EKeys::Gamepad_DPad_Right);
 	Act(Acts, C::Rover, A::EngineToggle, EKeys::Gamepad_DPad_Down);
 	Act(Acts, C::Rover, A::LightsToggle, EKeys::Gamepad_DPad_Left);
 	Act(Acts, C::Rover, A::ParkingBrakeToggle, EKeys::Gamepad_FaceButton_Bottom);

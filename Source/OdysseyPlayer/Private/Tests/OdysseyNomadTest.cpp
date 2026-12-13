@@ -1,0 +1,356 @@
+// Single Earth Command fixture. Only the start position is set by transform.
+#include "Misc/AutomationTest.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "OdysseyNomad.h"
+#include "OdysseyDrone.h"
+#include "OdysseyPlayerCharacter.h"
+#include "OdysseyGameMode.h"
+#include "OdysseyInputRouter.h"
+#include "OdysseyInteractorComponent.h"
+#include "OdysseyPlayerCameraManager.h"
+#include "OdysseyAvatarComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Engine.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
+#include "UnrealClient.h"
+#include "Tests/AutomationCommon.h"
+
+namespace NomadTest
+{
+using Act=EOdysseyControlAction;
+using Axis=EOdysseyVehicleAxis;
+enum class E {Approach,Open,Clear,Select,Stair,Inside,Seat,Sit,Inspect,Cameras,Power,Drive,Brake,Reverse,Stop,Leave,Stand,Reopen,Return,Outside,Done,RoundRear,AtBay,Extend,Deploy,Recover,Retract,Stowed};
+
+struct FTrip
+{
+    FAutomationTestBase* Test=nullptr;
+    TWeakObjectPtr<AOdysseyNomad> N;
+    TWeakObjectPtr<AOdysseyPlayerController> PC;
+    TWeakObjectPtr<AOdysseyPlayerCharacter> Hero;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> Course;
+    E Stage=E::Approach;
+    int32 Number=1;
+    int32 Changes=0;
+    TSet<FName> Views;
+    double RockStroke=0,LipStroke=0;
+    double Boot=FPlatformTime::Seconds(),Since=0,Start=0,Heading=0,Peak=0,Pitch=0,Stroke=0;
+    bool bIssued=false,bCaptured=false;
+    FString PoseDir;
+    AOdysseyPlayerCameraManager* Cam()const{return CastChecked<AOdysseyPlayerCameraManager>(PC->PlayerCameraManager);}
+    void Capture()
+    {
+        if (PoseDir.IsEmpty()) return;
+        const FTransform Vessel=N->GetActorTransform();
+        auto* Mesh=Hero->GetMesh();
+        const auto& Skeleton=Mesh->GetSkeletalMeshAsset()->GetRefSkeleton();
+        FString Csv(TEXT("type,name,x,y,z,qx,qy,qz,qw,scaleX,scaleY,scaleZ\n"));
+        auto Emit=[&](const TCHAR* Kind,const FString& Label,const FTransform& Value)
+        {
+            const auto L=Value.GetLocation(), S=Value.GetScale3D();
+            const auto Q=Value.GetRotation();
+            Csv+=FString::Printf(TEXT("%s,%s,%.6f,%.6f,%.6f,%.8f,%.8f,%.8f,%.8f,%.5f,%.5f,%.5f\n"),
+                Kind,*Label,L.X,L.Y,L.Z,Q.X,Q.Y,Q.Z,Q.W,S.X,S.Y,S.Z);
+        };
+        const FTransform Eye(Cam()->GetCameraRotation(),Cam()->GetCameraLocation());
+        Emit(TEXT("camera"),FString::SanitizeFloat(Cam()->GetFOVAngle()),Eye.GetRelativeTransform(Vessel));
+        Emit(TEXT("actor"),Hero->Avatar->GetHead() && PC->HiddenPrimitiveComponents.Contains(Hero->Avatar->GetHead()) ?
+            TEXT("local-head-hidden") : TEXT("all-visible"),Hero->GetActorTransform().GetRelativeTransform(Vessel));
+        for (int32 I=0;I<Skeleton.GetNum();++I)
+        {
+            FTransform Ref=FTransform::Identity;
+            for (int32 J=I;J!=INDEX_NONE;J=Skeleton.GetParentIndex(J)) Ref*=Skeleton.GetRefBonePose()[J];
+            const FString Key=Skeleton.GetBoneName(I).ToString();
+            Emit(TEXT("reference"),Key,Ref);
+            Emit(TEXT("pose"),Key,Mesh->GetBoneTransform(I).GetRelativeTransform(Vessel));
+        }
+        TInlineComponentArray<UStaticMeshComponent*> Modules(N.Get());
+        for (const auto* Item:Modules)
+            if (Item->GetStaticMesh() && Item->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Vehicles/")))
+                Emit(TEXT("module"),Item->GetName(),Item->GetComponentTransform().GetRelativeTransform(Vessel));
+        Emit(TEXT("rover"),TEXT("odometry"),Vessel);
+        for (const auto& C:Course) if (C.IsValid()) Emit(TEXT("terrain"),C->GetName(),C->GetComponentTransform().GetRelativeTransform(Vessel));
+        if (!FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(PoseDir,TEXT("Drive.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            Test->AddError(TEXT("Could not store pose trace"));
+
+        if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")))
+            FScreenshotRequest::RequestScreenshot(FPaths::Combine(PoseDir,TEXT("Gameplay.png")),true,false);
+    }
+    void Cleanup()
+    {
+        if (PC.IsValid()) PC->InputRouter->TestInput().Reset();
+        for (auto& Item:Course) if(Item.IsValid()) Item->DestroyComponent();
+    }
+    bool Fail(FString Reason)
+    {
+        Test->AddError(FString::Printf(TEXT("Nomad step %d crew %02d: %s. Local %s speed %.2f hatch %.2f camera %s"),
+            int32(Stage),Number,*Reason,*Local().ToString(),N->GetSpeedMs(),N->HatchFraction(),*Cam()->GetActiveProfileId().ToString()));
+        Cleanup();return true;
+    }
+    FVector Local()const{return N->GetActorTransform().InverseTransformPosition(Hero->GetActorLocation());}
+    bool Next(E To)
+    {
+        Stage=To;Since=N->GetWorld()->GetTimeSeconds();bIssued=false;
+        return false;
+    }
+    bool Walk(double X,double Y,E To)
+    {
+        FVector Delta=N->GetActorTransform().TransformPosition(FVector(X,Y,0))-Hero->GetActorLocation();
+        Delta.Z=0;
+        if (Delta.Size()<6)
+        {
+            Hero->GetCharacterMovement()->StopMovementImmediately();
+            return Next(To);
+        }
+        Hero->AddMovementInput(Delta.GetSafeNormal(),FMath::Clamp(Delta.Size()/81,.19,.88),true);
+        return false;
+    }
+    bool Station(FName Key,E To)
+    {
+        if (!bIssued)
+        {
+            if (Cam()->GetActiveProfileId()!=TEXT("char_first")) {Cam()->SetProfile(TEXT("char_first"));return false;}
+            if (Cam()->IsBlending()) return false;
+            FVector Eye;FRotator R;PC->GetPlayerViewPoint(Eye,R);
+            for (TActorIterator<AOdysseyNomadPanel> It(N->GetWorld());It;++It)
+                if (It->GetOwner()==N.Get() && It->Station==Key) PC->SetControlRotation((It->GetActorLocation()-Eye).Rotation());
+            Hero->Interactor->RescanNow();
+            auto* Panel=Cast<AOdysseyNomadPanel>(Hero->Interactor->GetFocusedLocal());
+            if (!Panel || Panel->Station!=Key) return false;
+            FText Why;
+            if (!Panel->CanInteract(Hero.Get(),Why)) return Fail(Why.ToString());
+            const int32 Before=Hero->Interactor->GetLocalInteractions();
+            PC->InputRouter->DispatchAction(Act::Interact);
+            if (Before==Hero->Interactor->GetLocalInteractions()) return Fail(TEXT("No physical panel interaction"));
+            bIssued=true;
+        }
+        if (Key==TEXT("Survey")) return Next(To);
+        return N->HatchFraction()>.999f?Next(To):false;
+    }
+    void Obstacle(const TCHAR* Name,bool Rock,FVector Pos,FVector Size,double Grade)
+    {
+        auto* Ground=NewObject<UStaticMeshComponent>(N->GetWorld()->GetWorldSettings(),FName(Name));
+        Ground->SetMobility(EComponentMobility::Movable);
+        Ground->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,Rock?TEXT("/Engine/BasicShapes/Sphere.Sphere"):TEXT("/Engine/BasicShapes/Cube.Cube")));
+        Ground->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Ground->SetCollisionResponseToAllChannels(ECR_Block);
+        Ground->SetWorldTransform(FTransform(FRotator(Grade,0,0),N->GetActorLocation()+Pos-FVector(0,0,79),Size/100));
+        Ground->RegisterComponent();
+        Course.Add(Ground);
+    }
+    bool Tick()
+    {
+        if (!N.IsValid())
+        {
+            if (FPlatformTime::Seconds()-Boot>100) {Test->AddError(TEXT("Nomad or Earth Command unavailable"));return true;}
+            for (const auto& C:GEngine->GetWorldContexts())
+            {
+                auto* W=C.World();
+                if (!W || !W->IsGameWorld() || W->GetTimeSeconds()<3) continue;
+                PC=Cast<AOdysseyPlayerController>(W->GetFirstPlayerController());
+                Hero=PC.IsValid()?Cast<AOdysseyPlayerCharacter>(PC->GetPawn()):nullptr;
+                if (!Hero.IsValid() || !Hero->Avatar->HasCrewBody()) continue;
+                for (TActorIterator<AOdysseyNomad> It(W);It;++It) N=*It;
+            }
+            if (!N.IsValid()) return false;
+            if (N->PieceCount()!=44) return Fail(TEXT("Missing modules"));
+            FParse::Value(FCommandLine::Get(),TEXT("NomadOutput="),PoseDir);
+            // Optional short render pass after the six-character validation.
+            if (FParse::Param(FCommandLine::Get(),TEXT("NomadPhotoRun"))) Number=6;
+            Hero->EnableInput(PC.Get());
+            Hero->SetActorLocation(N->GetActorTransform().TransformPosition(FVector(79,-485,24)),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(0,90,0));
+            Cam()->SetProfile(TEXT("char_first"));
+            return Next(E::Approach);
+        }
+        const double T=N->GetWorld()->GetTimeSeconds()-Since;
+        if (T>22) return Fail(TEXT("timeout"));
+        auto* Avatar=Hero->Avatar.Get();
+        auto* Body=Hero->GetMesh();
+        auto* Router=PC->InputRouter.Get();
+        auto& Input=Router->TestInput();
+        switch(Stage)
+        {
+        case E::Approach:return Walk(69,-269,E::Open);
+        case E::Open:return Station(TEXT("Port"),E::Clear);
+        case E::Clear:return Walk(-43,-320,E::Select);
+        case E::Select:
+            if (!bIssued)
+            {
+                Avatar->SelectCrew(Number);
+                Avatar->Wear(EOdysseyOutfit::EVA,EOdysseyHelmet::Sealed);
+                bIssued=true;
+            }
+            if (T<.32 || Avatar->GetCrewNumber()!=Number || Avatar->GetHelmet()!=EOdysseyHelmet::Sealed) return false;
+            PC->SetControlRotation(FRotator(0,90,0));
+            return Next(E::Stair);
+        case E::Stair:return Walk(-43,-114,E::Inside);
+        case E::Inside:
+            if (Local().Z<103 || Local().Z>127) return Fail(TEXT("step or floor height"));
+            return Walk(-43,0,E::Seat);
+        case E::Seat:return Walk(45,0,E::Sit);
+        case E::Sit:
+            if (!bIssued)
+            {
+                PC->SetControlRotation(FRotator(0,0,0));
+                if (!Router->DispatchAction(Act::EnterExit)) return Fail(TEXT("possession denied"));
+                bIssued=true;
+            }
+            if (PC->GetPawn()!=N.Get()) return false;
+            if (T<2.27 || N->GetOccupant()!=Hero.Get() || Hero->GetAttachParentActor()!=N.Get()) return Fail(TEXT("seat transit"));
+            Cam()->SetProfile(TEXT("cockpit"));
+            return Next(E::Inspect);
+        case E::Inspect:
+        {
+            if (T<2.1 || Cam()->IsBlending()) return false;
+            if (N->HatchFraction()>.01f || Hero->IsHidden() || !PC->HiddenPrimitiveComponents.Contains(Avatar->GetHead())) return Fail(TEXT("seat isolation"));
+            auto Joint=[&](FName K){return N->GetActorTransform().InverseTransformPosition(Body->GetSocketLocation(K));};
+            const FVector Eye=(Joint(TEXT("eye_l"))+Joint(TEXT("eye_r")))*.5;
+            const double CameraError=FVector::Dist(N->GetActorTransform().TransformPosition(Eye),Cam()->GetCameraLocation());
+            const double Hip=FVector::Dist(Body->GetSocketLocation(TEXT("pelvis")),N->GetSeatTransform().GetLocation());
+            double Reach=0,FootError=0;
+            for (int32 I=0;I<2;++I)
+            {
+                Reach=FMath::Max(Reach,FVector::Dist(Body->GetSocketLocation(I?TEXT("middle_01_r"):TEXT("middle_01_l")),N->PilotGripWorld(I==1)));
+                const FVector Foot=Joint(I?TEXT("foot_r"):TEXT("foot_l"));
+                FootError=FMath::Max(FootError,FVector::Dist(Foot,FVector(171,I?-62:-90,32)));
+            }
+            Test->AddInfo(FString::Printf(TEXT("NM_FIT %02d hand %.2f foot %.2f hip %.2f camera %.2f helmet_margin %.2f cm"),Number,Reach,FootError,Hip,CameraError,223-Eye.Z-18));
+            if (Reach>3 || FootError>6 || Hip>14 || CameraError>5 || Eye.Z+18>223) return Fail(TEXT("crew fit"));
+            if (Number!=6) return Next(E::Leave);
+            Avatar->Wear(EOdysseyOutfit::Flight,EOdysseyHelmet::Off);
+            return Next(E::Cameras);
+        }
+        case E::Cameras:
+            if (Cam()->IsBlending() || T<.68*(Changes+1)) return false;
+            Views.Add(Cam()->GetActiveProfileId());
+            if (Cam()->GetActiveProfileId()==TEXT("passenger") &&
+                (PC->HiddenPrimitiveComponents.Contains(Avatar->GetHead()) ||
+                FVector::Dist(N->GetActorTransform().TransformPosition(FVector(126,76,156)),Cam()->GetCameraLocation())>5))
+                return Fail(TEXT("passenger sightline"));
+            if (Changes++<8 && (Views.Num()<6 || Cam()->GetActiveProfileId()!=TEXT("cockpit")))
+            {
+                if (!Router->DispatchAction(Act::CycleCamera)) return Fail(TEXT("camera switch"));
+                return false;
+            }
+            for (const FName Required : {FName("cockpit"), FName("chase"), FName("orbit"), FName("cinematic"), FName("passenger"), FName("wheel")})
+                if (!Views.Contains(Required)) return Fail(TEXT("missing cameras"));
+            if (Cam()->GetActiveProfileId()!=TEXT("cockpit")) return Fail(TEXT("camera cycle"));
+            // Frame the port side while the vehicle crosses the arc in the existing orbit view.
+            Cam()->SetProfile(TEXT("orbit"));
+            Cam()->Recenter();
+            Cam()->AddLookInput(FVector2D(133,2));
+            if (!Router->DispatchAction(Act::LightsToggle) || !N->AreLightsOn()) return Fail(TEXT("terrain lamps"));
+            if (!Router->DispatchAction(Act::EngineToggle)) return Fail(TEXT("power"));
+            return Next(E::Power);
+        case E::Power:
+            if (!N->IsEngineRunning()) return false;
+            if (N->IsParkingBrakeOn()) Router->DispatchAction(Act::ParkingBrakeToggle);
+            // A temporary local proving strip on the existing apron, removed with this test.
+            Obstacle(TEXT("NomadGradeUp"),false,{1010,0,-14},{400,690,52},3.5);
+            Obstacle(TEXT("NomadGradeDown"),false,{1410,0,-14},{400,690,52},-3.5);
+            Obstacle(TEXT("NomadRock"),true,{1890,-173,0},{122,117,28},0);
+            Obstacle(TEXT("NomadLip"),false,{2200,180,2},{82,147,12},0);
+            Start=N->GetDistanceTravelledM();Heading=N->GetActorRotation().Yaw;
+            return Next(E::Drive);
+        case E::Drive:
+        {
+            const double Dist=N->GetDistanceTravelledM()-Start;
+            Input.Axes[int32(Axis::Forward)]=Dist<24?.61f:.86f;
+            Input.Axes[int32(Axis::Steer)]=Dist>26 && Dist<34?.35f:0;
+            Peak=FMath::Max(Peak,N->GetSpeedMs());
+            Pitch=FMath::Max(Pitch,FMath::Abs(N->GetActorRotation().Pitch));
+            for(int32 I=0;I<4;++I) Stroke=FMath::Max(Stroke,double(FMath::Abs(N->WheelOffset(I))));
+            if (Dist>16.35 && Dist<17.65) RockStroke=FMath::Max(RockStroke,double(N->WheelOffset(0)));
+            if (Dist>19.45 && Dist<20.85) LipStroke=FMath::Max(LipStroke,double(N->WheelOffset(1)));
+            if (Dist>30 && !bCaptured) {Capture();bCaptured=true;}
+            if (Dist<57) return false;
+            Input.Reset();
+            const double Yaw=FMath::Abs(FRotator::NormalizeAxis(N->GetActorRotation().Yaw-Heading));
+            Test->AddInfo(FString::Printf(TEXT("NM_DRIVE %.2f m peak %.2f m/s incline %.2f deg steer %.2f deg travel %.2f cm cameras %d"),Dist,Peak,Pitch,Yaw,Stroke,Views.Num()));
+            Test->AddInfo(FString::Printf(TEXT("NM_CONTACT rock_left %.2f cm lip_right %.2f cm"),RockStroke,LipStroke));
+            if (Peak<5 || Yaw<3 || Pitch<.75 || Stroke<5) return Fail(TEXT("terrain or steering response"));
+            return Next(E::Brake);
+        }
+        case E::Brake:
+            Input.Axes[int32(Axis::Brake)]=1;
+            if (N->GetSpeedMs()>.12) return false;
+            Input.Reset();
+            if (!Router->DispatchAction(Act::ReverseToggle) || !N->IsReversing()) return Fail(TEXT("reverse switch"));
+            return Next(E::Reverse);
+        case E::Reverse:
+            Input.Axes[int32(Axis::Forward)]=.82;
+            if (N->GetForwardSpeedMs()>-.65) return false;
+            Input.Reset();
+            return Next(E::Stop);
+        case E::Stop:
+            Input.Axes[int32(Axis::Brake)]=1;
+            if (N->GetSpeedMs()>.08) return false;
+            Input.Reset();
+            Router->DispatchAction(Act::ReverseToggle);
+            if (!N->IsParkingBrakeOn()) Router->DispatchAction(Act::ParkingBrakeToggle);
+            if (!N->IsParkingBrakeOn()) return Fail(TEXT("parking brake"));
+            Test->AddInfo(FString::Printf(TEXT("NM_EXPEDITION %.2f m, service stop, reverse and park"),N->GetDistanceTravelledM()-Start));
+            return Next(E::Leave);
+        case E::Leave:
+            if (!Router->DispatchAction(Act::EnterExit)) return Fail(TEXT("cannot leave seat"));
+            return Next(E::Stand);
+        case E::Stand:
+            if (PC->GetPawn()!=Hero.Get() || Hero->GetAttachParentActor() || !Hero->GetActorEnableCollision()) return false;
+            if (FVector::Dist(Local(),FVector(41,0,115))>12) return Fail(TEXT("missed aisle"));
+            return Next(E::Reopen);
+        case E::Reopen:return Station(TEXT("Inside"),E::Return);
+        case E::Return:return Walk(-43,0,E::Outside);
+        case E::Outside:return Walk(-43,-320,E::Done);
+        case E::Done:
+            if (Local().Z>28 || !Hero->GetCharacterMovement()->IsMovingOnGround()) return false;
+            Test->AddInfo(FString::Printf(TEXT("NM_EGRESS %02d returned to apron"),Number));
+            if (Number<6) {++Number;return Next(E::Select);}
+            return Next(E::RoundRear);
+        case E::RoundRear:return Walk(-429,-308,E::AtBay);
+        case E::AtBay:return Walk(-419,-169,E::Extend);
+        case E::Extend:return Station(TEXT("Survey"),E::Deploy);
+        case E::Deploy:
+            if (N->BayFraction()<1) return false;
+            if (FMath::Abs(N->GetPiecePose(TEXT("Tray")).GetLocation().X+418)>1)
+                return Fail(TEXT("pallet travel"));
+            return Station(TEXT("Survey"),E::Recover);
+        case E::Recover:
+        {
+            auto* Scout=Cast<AOdysseyDrone>(PC->GetPawn());
+            if (!Scout || !Scout->IsEngineRunning() || T<1.7) return false;
+            const FVector Pad=N->GetActorTransform().TransformPosition(FVector(-418,0,186.6));
+            if (FVector::Dist(Pad,Scout->GetActorLocation())>6 || Hero->GetAttachParentActor())
+                return Fail(TEXT("drone pad support or operator"));
+            if (!Router->DispatchAction(Act::EnterExit)) return Fail(TEXT("drone release"));
+            return Next(E::Retract);
+        }
+        case E::Retract:
+            if (PC->GetPawn()!=Hero.Get() || T<.9) return false;
+            return Station(TEXT("Survey"),E::Stowed);
+        case E::Stowed:
+            if (N->BayFraction()>.001) return false;
+            Test->AddInfo(TEXT("NM_BAY extended, remote control, pad support, release, stowed"));
+            Cleanup();return true;
+        default:return Fail(TEXT("unknown test stage"));
+        }
+    }
+};
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyNomadTrip,"Odyssey.Nomad.G1",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
+bool FOdysseyNomadTrip::RunTest(const FString&)
+{
+    auto Trip=MakeShared<NomadTest::FTrip>();
+    Trip->Test=this;
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Trip](){return Trip->Tick();}));
+    return true;
+}
+#endif

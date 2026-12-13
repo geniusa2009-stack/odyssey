@@ -17,6 +17,7 @@
 #include "OdysseyDrone.h"
 #include "OdysseyRocket.h"
 #include "OdysseyRover.h"
+#include "OdysseyNomad.h"
 #include "OdysseyShapeKit.h"
 #include "OdysseyVehicleDefinition.h"
 
@@ -222,6 +223,8 @@ void AOdysseySurfaceComplex::Build()
 
 	// --- vehicles (spawned on the ground at ride height; physics settles them) ---------------------
 	auto Ride = [](const UClass* C) { return C->GetDefaultObject<AOdysseyVehicleBase>()->Definition->RideHeightCm + 5.f; };
+	P.Name = TEXT("ODYSSEY_Nomad_G1");
+	W->SpawnActor<AOdysseyNomad>(G + FVector(3000, -5150, Ride(AOdysseyNomad::StaticClass())), FRotator::ZeroRotator, P);
 	P.Name = TEXT("Rover_Pathfinder");
 	Rover = W->SpawnActor<AOdysseyRover>(G + FVector(3000, -3500, Ride(AOdysseyRover::StaticClass())), FRotator(0, 0, 0), P);
 	P.Name = TEXT("Aircraft_Skylark");

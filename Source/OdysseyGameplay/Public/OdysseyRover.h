@@ -37,6 +37,8 @@ protected:
 	virtual void UpdateVisuals(float Dt) override;
 	virtual void AddHUDLines(FOdysseyHUDData& Out) const override;
 
+	float SteeringAngleDeg() const { return SteerAngle; }
+
 private:
 	TArray<FVector> Route;
 	int32 RouteIndex = 0;

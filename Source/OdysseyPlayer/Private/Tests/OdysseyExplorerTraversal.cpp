@@ -412,7 +412,8 @@ static bool QueueOutfitAndSeatChecks(FAutomationTestBase* Test, int32 Number)
                 Check->Controller=PC;
                 Check->Player=Player;
                 Check->Start=Player->GetActorTransform();
-                for (TActorIterator<AOdysseyRover> It(W);It;++It) Check->Vehicles[0]=*It;
+                for (TActorIterator<AOdysseyRover> It(W);It;++It)
+                    if (It->GetClass()==AOdysseyRover::StaticClass()) Check->Vehicles[0]=*It;
                 for (TActorIterator<AOdysseyAircraft> It(W);It;++It) Check->Vehicles[1]=*It;
                 auto* Body=Player->GetMesh();
                 auto* Head=Player->Avatar->GetHead();

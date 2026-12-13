@@ -84,7 +84,7 @@ private:
 	int32 Transitions = 0;
 	int32 Recoveries = 0;
 	float SinceCheck = 0.f;
-	TWeakObjectPtr<class AOdysseyExplorer> TransitShip;
+	TWeakObjectPtr<class AOdysseyVehicleBase> TransitShip;
 	float TransitTime = -1.f;
 	bool bLeavingSeat = false;
 };

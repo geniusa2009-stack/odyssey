@@ -11,6 +11,7 @@
 #include "OdysseySettingsSubsystem.h"
 #include "OdysseyTouchControls.h"
 #include "OdysseyVehicleBase.h"
+#include "OdysseyNomad.h"
 
 #define LOCTEXT_NAMESPACE "OdysseyInputRouter"
 
@@ -629,6 +630,13 @@ void UOdysseyInputRouter::BuildTouchLayout()
 		Bs.Add(Btn(TEXT("lights"), TEXT("LIGHTS"), BR, FVector2f(-0.28f, -0.24f), 0.05f));
 		Bs.Add(Btn(TEXT("park"), TEXT("PARK"), BR, FVector2f(-0.43f, -0.08f), 0.05f));
 		Bs.Add(Btn(TEXT("rev"), TEXT("REV"), BR, FVector2f(-0.43f, -0.24f), 0.05f));
+		if (PC() && Cast<AOdysseyNomad>(PC()->GetPawn()))
+		{
+			Bs.Add(Btn(TEXT("use"), TEXT("CABIN"), TR, FVector2f(-0.37f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("systems"), TEXT("SOS"), TR, FVector2f(-0.48f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("stab"), TEXT("CRAB"), TR, FVector2f(-0.59f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("mode"), TEXT("CRAWL"), TR, FVector2f(-0.70f, 0.07f), 0.045f));
+		}
 		break;
 	case Ctx::Aircraft:
 		LeftLabel = TEXT("PITCH / ROLL");
