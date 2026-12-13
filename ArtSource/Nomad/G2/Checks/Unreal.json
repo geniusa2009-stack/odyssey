@@ -1,0 +1,541 @@
+{
+ "triangles": [
+  119956,
+  84831,
+  24813,
+  15946
+ ],
+ "sections": [
+  151,
+  78,
+  36,
+  36
+ ],
+ "materials": [
+  "MI_EX_Amber",
+  "MI_EX_Belt",
+  "MI_EX_Ceramic",
+  "MI_EX_Cyan",
+  "MI_EX_Deck",
+  "MI_EX_Graphite",
+  "MI_EX_Orange",
+  "MI_EX_Pearl",
+  "MI_EX_Rubber",
+  "MI_EX_Screen",
+  "MI_EX_TaskLight",
+  "MI_EX_Titanium",
+  "MI_NM2_Ceramic",
+  "MI_NM2_Graphite",
+  "MI_NM2_Rubber",
+  "MI_NM2_Titanium",
+  "M_EX_Mobile",
+  "M_ODY_ProductionGlass"
+ ],
+ "modules": {
+  "Coachwork": {
+   "triangles": [
+    19143,
+    16051,
+    6872,
+    4856
+   ],
+   "sections": [
+    11,
+    1,
+    1,
+    1
+   ]
+  },
+  "Panorama": {
+   "triangles": [
+    888,
+    648,
+    408,
+    328
+   ],
+   "sections": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "Keel": {
+   "triangles": [
+    3334,
+    2866,
+    1010,
+    762
+   ],
+   "sections": [
+    4,
+    1,
+    1,
+    1
+   ]
+  },
+  "Wheel0": {
+   "triangles": [
+    17081,
+    9585,
+    2016,
+    962
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Wheel1": {
+   "triangles": [
+    17081,
+    9585,
+    2016,
+    962
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Wheel2": {
+   "triangles": [
+    17081,
+    9585,
+    2016,
+    962
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Wheel3": {
+   "triangles": [
+    17081,
+    9585,
+    2016,
+    962
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Wishbone0": {
+   "triangles": [
+    420,
+    420,
+    168,
+    96
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "Wishbone1": {
+   "triangles": [
+    420,
+    420,
+    168,
+    96
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "Wishbone2": {
+   "triangles": [
+    420,
+    420,
+    168,
+    96
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "Wishbone3": {
+   "triangles": [
+    420,
+    420,
+    168,
+    96
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "Strut0": {
+   "triangles": [
+    404,
+    404,
+    48,
+    48
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "Strut1": {
+   "triangles": [
+    404,
+    404,
+    48,
+    48
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "Strut2": {
+   "triangles": [
+    404,
+    404,
+    48,
+    48
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "Strut3": {
+   "triangles": [
+    404,
+    404,
+    48,
+    48
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "PortHatch": {
+   "triangles": [
+    1247,
+    1247,
+    416,
+    380
+   ],
+   "sections": [
+    6,
+    1,
+    1,
+    1
+   ]
+  },
+  "FlightDeck": {
+   "triangles": [
+    6674,
+    6674,
+    1496,
+    1100
+   ],
+   "sections": [
+    11,
+    11,
+    1,
+    1
+   ]
+  },
+  "Lab": {
+   "triangles": [
+    7133,
+    6272,
+    2176,
+    1420
+   ],
+   "sections": [
+    11,
+    11,
+    1,
+    1
+   ]
+  },
+  "Dock": {
+   "triangles": [
+    2466,
+    2466,
+    1104,
+    1104
+   ],
+   "sections": [
+    8,
+    1,
+    1,
+    1
+   ]
+  },
+  "BayLid": {
+   "triangles": [
+    326,
+    326,
+    72,
+    72
+   ],
+   "sections": [
+    3,
+    1,
+    1,
+    1
+   ]
+  },
+  "Slide0": {
+   "triangles": [
+    132,
+    132,
+    36,
+    36
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "Slide1": {
+   "triangles": [
+    132,
+    132,
+    36,
+    36
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  },
+  "PilotSeat": {
+   "triangles": [
+    986,
+    986,
+    368,
+    368
+   ],
+   "sections": [
+    5,
+    5,
+    1,
+    1
+   ]
+  },
+  "CopilotSeat": {
+   "triangles": [
+    1001,
+    1001,
+    368,
+    368
+   ],
+   "sections": [
+    5,
+    5,
+    1,
+    1
+   ]
+  },
+  "RotationStick": {
+   "triangles": [
+    256,
+    256,
+    144,
+    144
+   ],
+   "sections": [
+    2,
+    2,
+    1,
+    1
+   ]
+  },
+  "Throttle": {
+   "triangles": [
+    88,
+    88,
+    56,
+    56
+   ],
+   "sections": [
+    2,
+    2,
+    1,
+    1
+   ]
+  },
+  "NavigationDisplay": {
+   "triangles": [
+    901,
+    661,
+    342,
+    48
+   ],
+   "sections": [
+    5,
+    5,
+    1,
+    1
+   ]
+  },
+  "SystemsDisplay": {
+   "triangles": [
+    583,
+    583,
+    229,
+    48
+   ],
+   "sections": [
+    5,
+    5,
+    1,
+    1
+   ]
+  },
+  "PassengerDisplay": {
+   "triangles": [
+    901,
+    661,
+    342,
+    48
+   ],
+   "sections": [
+    5,
+    5,
+    1,
+    1
+   ]
+  },
+  "HatchPane": {
+   "triangles": [
+    44,
+    44,
+    12,
+    12
+   ],
+   "sections": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "Tread0": {
+   "triangles": [
+    320,
+    320,
+    48,
+    48
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Tread1": {
+   "triangles": [
+    320,
+    320,
+    48,
+    48
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Tread2": {
+   "triangles": [
+    320,
+    320,
+    48,
+    48
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Tread3": {
+   "triangles": [
+    320,
+    320,
+    48,
+    48
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Science": {
+   "triangles": [
+    689,
+    689,
+    170,
+    108
+   ],
+   "sections": [
+    4,
+    1,
+    1,
+    1
+   ]
+  },
+  "Tray": {
+   "triangles": [
+    132,
+    132,
+    36,
+    36
+   ],
+   "sections": [
+    2,
+    1,
+    1,
+    1
+   ]
+  }
+ },
+ "android_min_lod": 2
+}

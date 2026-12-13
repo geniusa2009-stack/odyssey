@@ -15,6 +15,12 @@ class ODYSSEYGAMEPLAY_API AOdysseyNomad : public AOdysseyRover
 public:
     AOdysseyNomad();
     virtual void BeginPlay() override;
+    static int32 GenerationFor(const UWorld* World);
+    bool IsSecondGeneration() const { return bSecond; }
+    bool InMissionSeat() const { return bPassenger; }
+    void ResetStation();
+    bool WheelsSupported() const;
+    virtual void HandleControlFrame(const FOdysseyControlFrame& Frame,float DeltaSeconds) override;
     virtual bool CanPossess(const AController* By, FText& Out) const override;
     virtual void OnPossessedByPlayer(AController* By) override;
     virtual bool HandleAction(EOdysseyControlAction Action) override;
@@ -59,6 +65,10 @@ private:
     float Hatch=0, Bay=0, RollLoad=0, SampleTimer=0;
     bool bHatch=false,bBay=false,bCabin=true,bHazards=false,bCrab=false,bCrawl=false;
     int32 Fault=INDEX_NONE;
+    bool bSecond=false,bPassenger=false;
+    bool Supported[4]={};
+    int32 ExpectedModules() const;
+    void SelectStation(bool bMission);
 };
 
 UCLASS()

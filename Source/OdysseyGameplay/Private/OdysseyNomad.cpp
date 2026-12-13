@@ -10,12 +10,15 @@
 #include "OdysseyVehicleDefinition.h"
 #include "OdysseyPossessionManager.h"
 #include "OdysseyDrone.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace
 {
 struct FNomadPiece { const TCHAR* Key; const TCHAR* Asset; bool bExplorer; FVector Position; int32 Yaw; };
 struct FNomadBox { const TCHAR* Key; FVector Center; FVector Size; };
 #include "NomadLayout.inl"
+#include "NomadG2Layout.inl"
 FName Indexed(const TCHAR* Stem,int32 I) {return FName(*FString::Printf(TEXT("%s%d"),Stem,I));}
 bool Block(FText& Reason,const TCHAR* What) {Reason=FText::FromString(What);return false;}
 }
@@ -70,14 +73,44 @@ AOdysseyNomad::AOdysseyNomad()
     Cameras.Swap(0,1);
 }
 
+int32 AOdysseyNomad::GenerationFor(const UWorld* World)
+{
+    int32 Generation=2;
+    if (World)
+        if (const TCHAR* Value=World->URL.GetOption(TEXT("NomadGeneration="),nullptr))
+            Generation=FCString::Atoi(Value);
+    FParse::Value(FCommandLine::Get(),TEXT("NomadGeneration="),Generation);
+    return Generation==1 ? 1 : 2;
+}
+
+int32 AOdysseyNomad::ExpectedModules() const
+{
+    return bSecond ? UE_ARRAY_COUNT(NomadG2Pieces) : UE_ARRAY_COUNT(NomadPieces);
+}
+
 void AOdysseyNomad::BeginPlay()
 {
-    Super::BeginPlay();
-    for (const auto& P:NomadPieces)
+    bSecond=GenerationFor(GetWorld())==2;
+    if (bSecond)
     {
-        const FString Path=P.bExplorer ?
-            FString::Printf(TEXT("/Game/Vehicles/Explorer/Modules/SM_%s.SM_%s"),P.Asset,P.Asset):
-            FString::Printf(TEXT("/Game/Vehicles/Nomad/Modules/SM_NM_%s.SM_NM_%s"),P.Asset,P.Asset);
+        Definition->DisplayName=FText::FromString(TEXT("ODYSSEY NOMAD  /  G2"));
+        for (auto& Camera:Definition->CameraProfiles)
+        {
+            if (Camera.Id==TEXT("wheel")) Camera.PivotOffset=FVector(321,-265,17);
+            if (Camera.Id==TEXT("chase")) Camera.PivotOffset.Z=176;
+            if (Camera.Kind==EOdysseyCameraKind::VehicleCockpit) Camera.FOV=97;
+        }
+    }
+    Super::BeginPlay();
+    const FNomadPiece* Layout=bSecond ? NomadG2Pieces : NomadPieces;
+    for (int32 I=0;I<ExpectedModules();++I)
+    {
+        const auto& P=Layout[I];
+        FString Asset=P.Asset;
+        const bool bOriginal=!bSecond || Asset.RemoveFromStart(TEXT("G1_"));
+        const TCHAR* Prefix=P.bExplorer ? TEXT("/Game/Vehicles/Explorer/Modules/SM_") :
+            bOriginal ? TEXT("/Game/Vehicles/Nomad/Modules/SM_NM_") : TEXT("/Game/Vehicles/Nomad/G2/Modules/SM_NM2_");
+        const FString Path=FString(Prefix)+Asset;
         UStaticMesh* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
         if (!ensureMsgf(Mesh,TEXT("Missing %s"),*Path)) continue;
         const FName Key(P.Key);
@@ -95,7 +128,7 @@ void AOdysseyNomad::BeginPlay()
         M->RegisterComponent();
         Parts.Add(Key,M);
     }
-    if (Parts.Num()!=UE_ARRAY_COUNT(NomadPieces)) {DisableVehicle(TEXT("Missing NOMAD modules"));return;}
+    if (Parts.Num()!=ExpectedModules()) {DisableVehicle(TEXT("Missing NOMAD modules"));return;}
     ScienceModule=Parts.FindChecked(TEXT("Science"))->GetStaticMesh();
     MakeCabin();
     auto Lamp=[this](FVector Loc,FRotator Aim,float Intensity,float Distance,float Cone,FLinearColor Color)
@@ -119,9 +152,10 @@ void AOdysseyNomad::BeginPlay()
         Lamp({317.,Side*168.,46.},{-9.,Side*5.,0},47000,3270,29,{.8f,.93f,1.f});
         Lamp({-46.,Side*158.,233.},{-54.,Side*90.,0},3800,710,51,{1.f,.89f,.74f});
         Lamp({-309.,Side*173.,45.},{-14.,180.+Side*15.,0},5800,1010,44,{.89f,.94f,1.f});
-        Lamp({-221.,Side*109.,268.},{0,0,0},680,225,0,{1.f,.20f,.022f});
+        Lamp({-221.,Side*109.,bSecond?258.:268.},{0,0,0},680,225,0,{1.f,.20f,.022f});
     }
     Lamp({26.,0,216.},{0,0,0},790,242,0,{.83f,.93f,1.f});
+    if (bSecond) Lamp({-43.,-162.,6.},{-34.,-90.,0},960,207,43,{1.f,.90f,.76f});
     UpdateVisuals(0);
 }
 
@@ -169,6 +203,7 @@ void AOdysseyNomad::MakeCabin()
         A->Station=Id;
         A->AttachToComponent(Hull,FAttachmentTransformRules::KeepWorldTransform);
     };
+    if (bSecond) Panel(TEXT("Passenger"),FVector(82,73,103));
     Panel(TEXT("Port"),FVector(32,-171,80));
     Panel(TEXT("Inside"),FVector(32,-112,94));
     Panel(TEXT("Lights"),FVector(-54,122,155));
@@ -197,6 +232,12 @@ bool AOdysseyNomad::AccessAllowed(FName Key,const AActor* User,FText& Reason) co
         return true;
     }
     if (Key==TEXT("Lights")) return true;
+    if (Key==TEXT("Passenger"))
+    {
+        const FVector Position=GetActorTransform().InverseTransformPosition(User->GetActorLocation());
+        return (bSecond && Position.X>=-13 && Position.X<=170 && FMath::Abs(Position.Y)<=48 &&
+            FMath::Abs(Position.Z-113)<=24) || Block(Reason,TEXT("Approach mission seat from aisle"));
+    }
     if (Hatch>0 && Hatch<1) return Block(Reason,TEXT("Hatch moving"));
     if (InSweep(User)) return Block(Reason,TEXT("Stand clear of steps"));
     return true;
@@ -205,6 +246,15 @@ bool AOdysseyNomad::UsePanel(FName Key,AActor* User)
 {
     FText Reason;
     if (!AccessAllowed(Key,User,Reason)) return false;
+    if (Key==TEXT("Passenger"))
+    {
+        auto* Manager=UOdysseyPossessionManager::FindFor(User);
+        if (!Manager || bPassenger) return false;
+        SelectStation(true);
+        if (Manager->EnterVehicle(this,Reason)) return true;
+        ResetStation();
+        return false;
+    }
     if (Key==TEXT("Lights")) bCabin=!bCabin;
     else if (Key==TEXT("Survey"))
     {
@@ -240,6 +290,7 @@ bool AOdysseyNomad::UsePanel(FName Key,AActor* User)
 FText AOdysseyNomad::PanelLabel(FName Key) const
 {
     if (Key==TEXT("Survey")) return FText::FromString(!bBay?TEXT("Extend drone bay"):SurveyDrone.IsValid()?TEXT("Retract tray"):TEXT("Deploy survey drone"));
+    if (Key==TEXT("Passenger")) return FText::FromString(TEXT("Sit in mission seat"));
     if (Key==TEXT("Lights")) return FText::FromString(TEXT("Cabin lighting"));
     return FText::FromString(bHatch?TEXT("Seal NOMAD"):TEXT("Open NOMAD"));
 }
@@ -262,6 +313,29 @@ FText AOdysseyNomadPanel::GetInteractionPrompt(const AActor* User) const
 {
     FText Why;
     return CanInteract(User,Why)?GetInteractionName():Why;
+}
+
+void AOdysseyNomad::SelectStation(bool bMission)
+{
+    bPassenger=bMission;
+    SeatOffset.Y=bMission?76.:-76.;
+    BoardingOffset.Y=bMission?35.:-35.;
+    // The occupied camera always owns first-person head hiding. The auxiliary view looks across.
+    for (auto& Camera:Definition->CameraProfiles)
+    {
+        if (Camera.Id==TEXT("cockpit")) Camera.PivotOffset.Y=SeatOffset.Y;
+        if (Camera.Id==TEXT("passenger")) Camera.PivotOffset.Y=-SeatOffset.Y;
+    }
+}
+
+void AOdysseyNomad::ResetStation()
+{
+    if (bPassenger) SelectStation(false);
+}
+
+void AOdysseyNomad::HandleControlFrame(const FOdysseyControlFrame& Frame,float Dt)
+{
+    if (!bPassenger) Super::HandleControlFrame(Frame,Dt);
 }
 
 bool AOdysseyNomad::CanPossess(const AController* By,FText& Why) const
@@ -297,6 +371,8 @@ FTransform AOdysseyNomad::GetPiecePose(FName Key) const
 }
 FVector AOdysseyNomad::PilotGripWorld(bool bRight) const
 {
+    if (bPassenger)
+        return Visual->GetComponentTransform().TransformPosition(FVector(146.,76.+(bRight?31.5:-31.5),94.5));
     const auto* M=Parts.FindChecked(bRight?TEXT("RotationStick"):TEXT("Throttle")).Get();
     return M->GetComponentTransform().TransformPosition(bRight?FVector(17.4,0,0):FVector(12.8,0,2.8));
 }
@@ -344,6 +420,11 @@ void AOdysseyNomad::UpdateAccess(float Dt)
     }
 }
 
+bool AOdysseyNomad::WheelsSupported() const
+{
+    return Supported[0] && Supported[1] && Supported[2] && Supported[3];
+}
+
 void AOdysseyNomad::UpdateSuspension(float Dt)
 {
     const FVector Up=GetActorUpVector();
@@ -365,6 +446,7 @@ void AOdysseyNomad::UpdateSuspension(float Dt)
             const FVector Hub=GetActorTransform().TransformPosition(Center);
             FHitResult Hit;
             const bool bHit=GetWorld()->LineTraceSingleByChannel(Hit,Hub+Up*42,Hub-Up*116,ECC_Visibility,Q);
+            Supported[I]=bHit && Hit.Distance>=105.f && Hit.Distance<=139.5f;
             Travel[I]=bHit?FMath::Clamp(float(121-Hit.Distance),-18.f,15.f):-18.f;
         }
         Stroke[I]=FMath::FInterpTo(Stroke[I],FMath::Clamp(Travel[I]-S*RollLoad,-18.f,15.f),Dt,14.f);
@@ -388,7 +470,7 @@ void AOdysseyNomad::UpdateSuspension(float Dt)
 
 void AOdysseyNomad::UpdateLights()
 {
-    if (Lamps.Num()!=9) return;
+    if (Lamps.Num()!=(bSecond?10:9)) return;
     const bool bFlash=(bHazards || Fault>=0 || Power==EOdysseyPowerState::Damaged) &&
         FMath::Fmod(GetWorld()->GetTimeSeconds(),1.)<.44;
     for (int32 K:{0,4})
@@ -398,12 +480,13 @@ void AOdysseyNomad::UpdateLights()
         Lamps[K+2]->SetVisibility(bReverse || Bay>.1f);
         Lamps[K+3]->SetVisibility(bFlash);
     }
+    if (bSecond) Lamps[9]->SetVisibility(Hatch>.12f);
     Lamps[8]->SetVisibility(bCabin || Hatch>.1f);
 }
 
 void AOdysseyNomad::UpdateVisuals(float Dt)
 {
-    if (Parts.Num()!=UE_ARRAY_COUNT(NomadPieces) || !Leaf) return;
+    if (Parts.Num()!=ExpectedModules() || !Leaf) return;
     UpdateAccess(Dt);
     UpdateSuspension(Dt);
     UpdateLights();
@@ -417,7 +500,7 @@ void AOdysseyNomad::UpdateVisuals(float Dt)
 void AOdysseyNomad::ComputeForces(float H,const FOdysseyVehicleControls& C,FOdysseyVehicleForces& Out)
 {
     FOdysseyVehicleControls Demand=C;
-    if (Hatch>0 || Bay>0 || bHatch || bBay)
+    if (bPassenger || Hatch>0 || Bay>0 || bHatch || bBay)
     {
         Demand.Forward=0; Demand.Brake=1; bParkingBrake=true;
     }
@@ -461,7 +544,7 @@ bool AOdysseyNomad::SetMissionPayload(UStaticMesh* Payload)
 }
 bool AOdysseyNomad::NavigateTo(FVector Destination)
 {
-    if (Hatch>0 || Bay>0 || !IsEngineRunning()) return false;
+    if (bPassenger || Hatch>0 || Bay>0 || !IsEngineRunning()) return false;
     bCrab=bReverse=false;
     SetAutopilotRoute({Destination});
     if (!SetControlMode(EOdysseyControlAuthority::Autopilot)) return false;
@@ -471,6 +554,8 @@ bool AOdysseyNomad::NavigateTo(FVector Destination)
 bool AOdysseyNomad::ReturnToBase(){return NavigateTo(HomeLocation);}
 bool AOdysseyNomad::HandleAction(EOdysseyControlAction Action)
 {
+    if (bPassenger && Action!=EOdysseyControlAction::LightsToggle && Action!=EOdysseyControlAction::Interact &&
+        Action!=EOdysseyControlAction::SystemsToggle) return false;
     switch(Action)
     {
     case EOdysseyControlAction::Interact:
@@ -509,6 +594,7 @@ bool AOdysseyNomad::HandleAction(EOdysseyControlAction Action)
 void AOdysseyNomad::AddHUDLines(FOdysseyHUDData& Out) const
 {
     Super::AddHUDLines(Out);
+    if (bPassenger) Out.Lines.Add(TEXT("MISSION SEAT  /  PARKED"));
     Out.Lines.Add(bCrab?TEXT("CRAB"):TEXT("4WS"));
     Out.Lines.Add(bCabin?TEXT("CABIN ON"):TEXT("CABIN OFF"));
     if (bCrawl) Out.Lines.Add(TEXT("CRAWL"));

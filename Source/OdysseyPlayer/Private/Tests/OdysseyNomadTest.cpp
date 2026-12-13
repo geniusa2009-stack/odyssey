@@ -27,7 +27,7 @@ namespace NomadTest
 {
 using Act=EOdysseyControlAction;
 using Axis=EOdysseyVehicleAxis;
-enum class E {Approach,Open,Clear,Select,Stair,Inside,Seat,Sit,Inspect,Cameras,Power,Drive,Brake,Reverse,Stop,Leave,Stand,Reopen,Return,Outside,Done,RoundRear,AtBay,Extend,Deploy,Recover,Retract,Stowed};
+enum class E {Approach,Open,Clear,Select,Stair,Inside,Seat,Mission,Sit,Inspect,Cameras,Power,Drive,Brake,Reverse,Stop,Leave,Stand,Reopen,Return,Outside,Done,RoundRear,AtBay,Extend,Deploy,Recover,Retract,Stowed};
 
 struct FTrip
 {
@@ -38,7 +38,9 @@ struct FTrip
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Course;
     E Stage=E::Approach;
     int32 Number=1;
-    int32 Changes=0;
+    int32 Changes=0,FitIndex=0;
+    bool bSecond=false,bRiding=false;
+    TWeakObjectPtr<UStaticMesh> SampleTray;
     TSet<FName> Views;
     double RockStroke=0,LipStroke=0;
     double Boot=FPlatformTime::Seconds(),Since=0,Start=0,Heading=0,Peak=0,Pitch=0,Stroke=0;
@@ -131,7 +133,7 @@ struct FTrip
             if (Before==Hero->Interactor->GetLocalInteractions()) return Fail(TEXT("No physical panel interaction"));
             bIssued=true;
         }
-        if (Key==TEXT("Survey")) return Next(To);
+        if (Key==TEXT("Survey") || Key==TEXT("Passenger")) return Next(To);
         return N->HatchFraction()>.999f?Next(To):false;
     }
     void Obstacle(const TCHAR* Name,bool Rock,FVector Pos,FVector Size,double Grade)
@@ -160,7 +162,24 @@ struct FTrip
                 for (TActorIterator<AOdysseyNomad> It(W);It;++It) N=*It;
             }
             if (!N.IsValid()) return false;
-            if (N->PieceCount()!=44) return Fail(TEXT("Missing modules"));
+            if (N->IsSecondGeneration()!=bSecond || N->PieceCount()!=(bSecond?36:44)) return Fail(TEXT("Missing modules or incorrect generation"));
+            if (bSecond)
+            {
+                if (!N->WheelsSupported()) return Fail(TEXT("Initial wheel contact"));
+                Test->AddInfo(TEXT("NM_SPAWN G2 36 modules, 4 of 4 wheels supported"));
+                UStaticMeshComponent* Pod=nullptr;
+                TInlineComponentArray<UStaticMeshComponent*> Parts(N.Get());
+                for (auto* Item:Parts)
+                {
+                    if (Item->GetFName()==TEXT("Science")) Pod=Item;
+                    if (Item->GetFName()==TEXT("Tray")) SampleTray=Item->GetStaticMesh();
+                }
+                if (!Pod || !SampleTray.IsValid() || Pod->GetAttachParent()!=N->PayloadInterface.Get()) return Fail(TEXT("Science rails"));
+                UStaticMesh* Original=Pod->GetStaticMesh();
+                if (!Original || !N->SetMissionPayload(SampleTray.Get()) || Pod->GetStaticMesh()!=SampleTray.Get() ||
+                    !N->SetMissionPayload(nullptr) || Pod->GetStaticMesh()!=Original) return Fail(TEXT("Payload swap"));
+                Test->AddInfo(TEXT("NM_SCIENCE dock, exchange and restore"));
+            }
             FParse::Value(FCommandLine::Get(),TEXT("NomadOutput="),PoseDir);
             // Optional short render pass after the six-character validation.
             if (FParse::Param(FCommandLine::Get(),TEXT("NomadPhotoRun"))) Number=6;
@@ -184,6 +203,8 @@ struct FTrip
         case E::Select:
             if (!bIssued)
             {
+                bRiding=bSecond;
+                FitIndex=0;
                 Avatar->SelectCrew(Number);
                 Avatar->Wear(EOdysseyOutfit::EVA,EOdysseyHelmet::Sealed);
                 bIssued=true;
@@ -195,9 +216,10 @@ struct FTrip
         case E::Inside:
             if (Local().Z<103 || Local().Z>127) return Fail(TEXT("step or floor height"));
             return Walk(-43,0,E::Seat);
-        case E::Seat:return Walk(45,0,E::Sit);
+        case E::Seat:return Walk(45,0,bRiding?E::Mission:E::Sit);
+        case E::Mission:return Station(TEXT("Passenger"),E::Sit);
         case E::Sit:
-            if (!bIssued)
+            if (!bIssued && !bRiding)
             {
                 PC->SetControlRotation(FRotator(0,0,0));
                 if (!Router->DispatchAction(Act::EnterExit)) return Fail(TEXT("possession denied"));
@@ -205,11 +227,16 @@ struct FTrip
             }
             if (PC->GetPawn()!=N.Get()) return false;
             if (T<2.27 || N->GetOccupant()!=Hero.Get() || Hero->GetAttachParentActor()!=N.Get()) return Fail(TEXT("seat transit"));
+            if (N->InMissionSeat()!=bRiding) return Fail(TEXT("Incorrect occupied seat"));
+            if (bRiding && (N->HandleAction(Act::ParkingBrakeToggle) || !N->IsParkingBrakeOn())) return Fail(TEXT("Passenger drive lock"));
             Cam()->SetProfile(TEXT("cockpit"));
             return Next(E::Inspect);
         case E::Inspect:
         {
-            if (T<2.1 || Cam()->IsBlending()) return false;
+            const EOdysseyOutfit Wear[]={EOdysseyOutfit::EVA,EOdysseyOutfit::Base,EOdysseyOutfit::Flight};
+            if (T<(FitIndex?.60:2.1) || Cam()->IsBlending()) return false;
+            if (bSecond && (Avatar->GetOutfit()!=Wear[FitIndex] ||
+                Avatar->GetHelmet()!=(FitIndex==0?EOdysseyHelmet::Sealed:EOdysseyHelmet::Off))) return false;
             if (N->HatchFraction()>.01f || Hero->IsHidden() || !PC->HiddenPrimitiveComponents.Contains(Avatar->GetHead())) return Fail(TEXT("seat isolation"));
             auto Joint=[&](FName K){return N->GetActorTransform().InverseTransformPosition(Body->GetSocketLocation(K));};
             const FVector Eye=(Joint(TEXT("eye_l"))+Joint(TEXT("eye_r")))*.5;
@@ -220,12 +247,23 @@ struct FTrip
             {
                 Reach=FMath::Max(Reach,FVector::Dist(Body->GetSocketLocation(I?TEXT("middle_01_r"):TEXT("middle_01_l")),N->PilotGripWorld(I==1)));
                 const FVector Foot=Joint(I?TEXT("foot_r"):TEXT("foot_l"));
-                FootError=FMath::Max(FootError,FVector::Dist(Foot,FVector(171,I?-62:-90,32)));
+                FootError=FMath::Max(FootError,FVector::Dist(Foot,FVector(171,(bRiding?76:-76)+(I?14:-14),32)));
             }
-            Test->AddInfo(FString::Printf(TEXT("NM_FIT %02d hand %.2f foot %.2f hip %.2f camera %.2f helmet_margin %.2f cm"),Number,Reach,FootError,Hip,CameraError,223-Eye.Z-18));
+            if (bSecond)
+            {
+                const TCHAR* Uniform=FitIndex==0?TEXT("EVA"):FitIndex==1?TEXT("BASE"):TEXT("FLIGHT");
+                Test->AddInfo(FString::Printf(TEXT("NM_OUTFIT %02d %s %s hand %.2f foot %.2f hip %.2f camera %.2f helmet_margin %.2f cm"),
+                    Number,bRiding?TEXT("MISSION"):TEXT("DRIVER"),Uniform,Reach,FootError,Hip,CameraError,223-Eye.Z-18));
+            }
+            if (!bRiding && FitIndex==0) Test->AddInfo(FString::Printf(TEXT("NM_FIT %02d hand %.2f foot %.2f hip %.2f camera %.2f helmet_margin %.2f cm"),Number,Reach,FootError,Hip,CameraError,223-Eye.Z-18));
             if (Reach>3 || FootError>6 || Hip>14 || CameraError>5 || Eye.Z+18>223) return Fail(TEXT("crew fit"));
-            if (Number!=6) return Next(E::Leave);
-            Avatar->Wear(EOdysseyOutfit::Flight,EOdysseyHelmet::Off);
+            if (bSecond && FitIndex<2)
+            {
+                Avatar->Wear(Wear[++FitIndex],EOdysseyHelmet::Off);
+                return Next(E::Inspect);
+            }
+            if (bRiding || Number!=6) return Next(E::Leave);
+            if (!bSecond) Avatar->Wear(EOdysseyOutfit::Flight,EOdysseyHelmet::Off);
             return Next(E::Cameras);
         }
         case E::Cameras:
@@ -270,12 +308,18 @@ struct FTrip
             for(int32 I=0;I<4;++I) Stroke=FMath::Max(Stroke,double(FMath::Abs(N->WheelOffset(I))));
             if (Dist>16.35 && Dist<17.65) RockStroke=FMath::Max(RockStroke,double(N->WheelOffset(0)));
             if (Dist>19.45 && Dist<20.85) LipStroke=FMath::Max(LipStroke,double(N->WheelOffset(1)));
-            if (Dist>30 && !bCaptured) {Capture();bCaptured=true;}
+            if (Dist>30 && !bCaptured)
+            {
+                if (bSecond && N->SetMissionPayload(SampleTray.Get())) return Fail(TEXT("Unlatched while rolling"));
+                if (bSecond) Test->AddInfo(TEXT("NM_LOAD_LOCK payload secured in motion"));
+                Capture();bCaptured=true;
+            }
             if (Dist<57) return false;
             Input.Reset();
             const double Yaw=FMath::Abs(FRotator::NormalizeAxis(N->GetActorRotation().Yaw-Heading));
             Test->AddInfo(FString::Printf(TEXT("NM_DRIVE %.2f m peak %.2f m/s incline %.2f deg steer %.2f deg travel %.2f cm cameras %d"),Dist,Peak,Pitch,Yaw,Stroke,Views.Num()));
             Test->AddInfo(FString::Printf(TEXT("NM_CONTACT rock_left %.2f cm lip_right %.2f cm"),RockStroke,LipStroke));
+            if (bSecond && (RockStroke<4 || LipStroke<2)) return Fail(TEXT("insufficient independent wheel response"));
             if (Peak<5 || Yaw<3 || Pitch<.75 || Stroke<5) return Fail(TEXT("terrain or steering response"));
             return Next(E::Brake);
         }
@@ -305,6 +349,14 @@ struct FTrip
         case E::Stand:
             if (PC->GetPawn()!=Hero.Get() || Hero->GetAttachParentActor() || !Hero->GetActorEnableCollision()) return false;
             if (FVector::Dist(Local(),FVector(41,0,115))>12) return Fail(TEXT("missed aisle"));
+            if (bRiding)
+            {
+                if (N->InMissionSeat()) return Fail(TEXT("Mission seat latch"));
+                Test->AddInfo(FString::Printf(TEXT("NM_PASSENGER %02d mission seat and aisle"),Number));
+                FitIndex=0;bRiding=false;
+                Avatar->Wear(EOdysseyOutfit::EVA,EOdysseyHelmet::Sealed);
+                return Next(E::Seat);
+            }
             return Next(E::Reopen);
         case E::Reopen:return Station(TEXT("Inside"),E::Return);
         case E::Return:return Walk(-43,0,E::Outside);
@@ -350,6 +402,16 @@ bool FOdysseyNomadTrip::RunTest(const FString&)
 {
     auto Trip=MakeShared<NomadTest::FTrip>();
     Trip->Test=this;
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Trip](){return Trip->Tick();}));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyNomadSecond,"Odyssey.Nomad.G2",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
+bool FOdysseyNomadSecond::RunTest(const FString&)
+{
+    auto Trip=MakeShared<NomadTest::FTrip>();
+    Trip->Test=this;
+    Trip->bSecond=true;
     ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Trip](){return Trip->Tick();}));
     return true;
 }

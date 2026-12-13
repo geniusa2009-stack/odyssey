@@ -1,0 +1,40 @@
+{
+  "sha256": "f1242c74f9964e7bf53f681d92b108fffe00936c0ea9f68d386fc30344af4ec4",
+  "lod_checks": 4,
+  "missing": 0,
+  "glass_distance_m": {
+    "driver_ahead": 1.5627,
+    "driver_corner": 1.0397,
+    "driver_side": 0.7707,
+    "passenger_ahead": 1.5628,
+    "passenger_corner": 1.0397,
+    "passenger_side": 0.7707
+  },
+  "wheel_low_m": [
+    -0.002,
+    -0.002,
+    -0.002,
+    -0.002
+  ],
+  "steering_deg": [
+    -28,
+    0,
+    28
+  ],
+  "travel_m": [
+    -0.18,
+    0,
+    0.15
+  ],
+  "fixed_modules": [
+    "Keel",
+    "Coachwork",
+    "Dock",
+    "FlightDeck",
+    "Lab",
+    "PortHatch",
+    "Science"
+  ],
+  "wheel_samples": 36,
+  "intersections": []
+}

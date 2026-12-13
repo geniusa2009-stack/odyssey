@@ -382,7 +382,11 @@ void UOdysseyPossessionManager::AdvanceSeatTransition(float Dt)
 		TransitTime = -1.f;
 		TransitShip.Reset();
 		if (H) Unboard(Ship,LastSafeHome);
-		if (Ship && !H) Ship->SetOccupant(nullptr);
+		if (Ship && !H)
+		{
+			Ship->SetOccupant(nullptr);
+			if (auto* Rover = Cast<AOdysseyNomad>(Ship)) Rover->ResetStation();
+		}
 		if (!Reason.IsEmpty()) Refuse(Reason);
 		return;
 	}
@@ -391,14 +395,16 @@ void UOdysseyPossessionManager::AdvanceSeatTransition(float Dt)
 	const float T = FMath::Clamp(bLeavingSeat ? Duration - TransitTime : TransitTime, 0.f, Duration);
 	const FTransform Seat = Ship->GetSeatedCharacterTransform();
 	const FVector Start = Seat.InverseTransformPosition(LastSafeHome.GetLocation());
-	const FVector Aisle(-78,76,0), Forward(51,76,0), Turn(51,0,0);
+	const auto* Nomad = Cast<AOdysseyNomad>(Ship);
+	const float Side = Nomad && Nomad->InMissionSeat() ? -1.f : 1.f;
+	const FVector Aisle(-78,76*Side,0), Forward(51,76*Side,0), Turn(51,0,0);
 	auto Blend = [T](float From, float To) { return FMath::SmoothStep(From,To,T); };
 	FVector Point = FMath::Lerp(Start,Aisle,Blend(0,.48f));
 	Point = FMath::Lerp(Point,Forward,Blend(.36f,1.13f));
 	Point = FMath::Lerp(Point,Turn,Blend(1.08f,1.67f));
 	Point = FMath::Lerp(Point,FVector::ZeroVector,Blend(1.61f,2.13f));
 	FQuat Facing = FQuat::Slerp(LastSafeHome.GetRotation(),Seat.GetRotation(),Blend(0,.5f));
-	Facing *= FRotator(0,-38.f*(Blend(.9f,1.25f)-Blend(1.32f,1.62f)),0).Quaternion();
+	Facing *= FRotator(0,-38.f*Side*(Blend(.9f,1.25f)-Blend(1.32f,1.62f)),0).Quaternion();
 	H->SetActorLocationAndRotation(Seat.TransformPosition(Point),Facing,false,nullptr,ETeleportType::TeleportPhysics);
 	if (T < 1.69f) H->Tags.AddUnique(TEXT("Odyssey.Aisle"));
 	else H->Tags.Remove(TEXT("Odyssey.Aisle"));
@@ -411,6 +417,7 @@ void UOdysseyPossessionManager::AdvanceSeatTransition(float Dt)
 
 void UOdysseyPossessionManager::Unboard(APawn* InVehicle, const FTransform& At)
 {
+	if (auto* Nomad = Cast<AOdysseyNomad>(InVehicle)) Nomad->ResetStation();
 	APawn* H = Home.Get();
 	if (!H)
 	{

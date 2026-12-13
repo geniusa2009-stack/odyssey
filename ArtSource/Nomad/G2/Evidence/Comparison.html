@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ODYSSEY • NOMAD G1 and G2</title>
+<style>
+*{box-sizing:border-box}body{background:#0b131c;color:#f6f8f9;font:15px/1.46 system-ui,sans-serif;margin:0}
+main{width:94%;max-width:1700px;margin:clamp(18px,4vh,52px) auto}header,.line,.tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}
+small,button,.iris{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}
+small{color:#92cbe0}h1{margin:2px 0;font-weight:500;font-size:clamp(27px,3.2vw,46px);letter-spacing:-.03em}
+button{padding:9px 16px;cursor:pointer;color:inherit;border:1px solid #456174;background:none;border-radius:5px}
+button[aria-pressed=true]{background:#d9eff6;border-color:#d9eff6;color:#152931}
+button:hover{border-color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #f48c44}
+.tools{gap:6px}#wipe{margin-left:10px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0 15px;position:relative}
+figure{margin:0;position:relative;overflow:hidden;border-radius:6px;background:#162631}
+img{width:100%;display:block;aspect-ratio:3/2}.badge{position:absolute;top:13px;left:13px;border-radius:4px;background:#071422e6;color:#fff;font-size:16px;font-weight:600;letter-spacing:.08em;padding:6px 12px}
+figure:last-of-type .badge{inset:13px 13px auto auto;background:#c8f4ff;color:#121e2c}
+.compare.wiping{max-width:min(1050px,97vh);display:block;margin:20px auto;--w:50%}
+.wiping figure:nth-child(2){position:absolute;inset:0;clip-path:inset(0 0 0 var(--w))}
+.wiping:after{content:"";position:absolute;left:var(--w);top:0;bottom:0;width:2px;background:white;pointer-events:none}
+input{display:none}.wiping input{position:absolute;inset:0;width:100%;height:100%;cursor:ew-resize;opacity:.001;display:block;margin:0;z-index:3}
+.compare:focus-within{outline:2px solid #e18c54}.wiping:before{content:'↔';position:absolute;left:var(--w);top:52%;transform:translate(-50%,-50%);padding:5px 10px;background:#fff;color:#142334;border-radius:18px;z-index:2;pointer-events:none}
+p{color:#b5c7d4;margin:0}.line{border-top:1px solid #2b3b4a;padding:17px 0}.iris{color:#8ba9b9}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:0}dt{color:#aac1cf;font-size:14px}dd{margin:6px 0;font-size:clamp(17px,2.2vw,30px);font-variant-numeric:tabular-nums}
+em{font-style:normal;color:#87d5ea}i{font-style:normal;color:#819bad;font-size:.72em;padding:0 .42em}
+@media(max-width:720px){.compare{grid-template-columns:1fr;gap:8px}dl{grid-template-columns:1fr;gap:6px}dl div{display:flex;align-items:baseline;justify-content:space-between}button{padding:6px 9px}#wipe{margin-left:2px}.badge{font-size:12px}header{gap:9px}}
+</style>
+<main>
+<header>
+<div><small>Odyssey &nbsp; / &nbsp; Surface mobility</small><h1>NOMAD &nbsp; G1 <i>→</i> G2</h1></div>
+<div class="tools" role="group" aria-label="Matched images">
+<button id="front" aria-pressed="true">Exterior</button>
+<button id="cockpit" aria-pressed="false">Cockpit</button>
+<button id="wipe" aria-pressed="false">Overlay</button>
+</div></header>
+<section class="compare" aria-label="Generation comparison">
+<figure><img width="1248" src="../../Evidence/Front.png" alt="G1 exterior"><span class="badge">G1</span></figure>
+<figure><img width="1248" src="Front.png" alt="G2 exterior"><span class="badge">G2</span></figure>
+<input type="range" min="0" max="100" value="50" aria-label="Reveal G1 on the left">
+</section>
+<div class="line">
+<p aria-live="polite">G2 lowers the roof equipment, wraps the lights around the bow and shields the wheel motors.</p>
+<span class="iris">53 mm &nbsp; / &nbsp; Cycles</span></div>
+<dl>
+<div><dt>Mobile triangles</dt><dd>26,572<i>→</i><em>24,813</em></dd></div>
+<div><dt>Mobile sections</dt><dd>44<i>→</i><em>36</em></dd></div>
+<div><dt>LOD0 sections</dt><dd>204<i>→</i><em>151</em></dd></div>
+</dl>
+</main>
+<script>
+const get=id=>document.getElementById(id), area=document.querySelector('.compare'), slider=document.querySelector('input')
+for(const view of ['front','cockpit'])get(view).onclick=()=>{
+  const deck=view==='cockpit'
+  for(const id of ['front','cockpit'])get(id).setAttribute('aria-pressed',id===view)
+  area.querySelectorAll('img').forEach((image,i)=>{
+    image.src=(i?'':'../../Evidence/')+(deck?'Cockpit':'Front')+'.png'
+    image.alt='G'+(i+1)+(deck?' cockpit':' exterior')
+  })
+  document.querySelector('p').textContent=deck?'G2 moves the windshield posts out of the forward sightline and adds route, elevation and survey details.':'G2 lowers the roof equipment, wraps the lights around the bow and shields the wheel motors.'
+  document.querySelector('.iris').textContent=(deck?'15.65':'53')+' mm   /   Cycles'
+}
+get('wipe').onclick=()=>{
+  const active=area.classList.toggle('wiping')
+  get('wipe').setAttribute('aria-pressed',active)
+  if(active)slider.focus()
+}
+slider.oninput=()=>area.style.setProperty('--w',slider.value+'%')
+</script></html>
