@@ -1,0 +1,14 @@
+{
+  "source": "6f8c473e16b996302b0c803640f65b861e0c2a5e",
+  "master": "ODYSSEY_Nomad_G1_Master.blend",
+  "sha256": "b08cb92fbe6a4c53d60f40689517b81bea8b304961cc37b5bd689068b3e9c3c0",
+  "opened": "Blender 4.5.3",
+  "unreal_test": "Odyssey.Nomad.SourceG1",
+  "result": "Success",
+  "errors": 0,
+  "components": 44,
+  "materials": 15,
+  "meshes": 26,
+  "fbx_sources": 104,
+  "missing": 0
+}

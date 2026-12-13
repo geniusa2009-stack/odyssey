@@ -1,11 +1,15 @@
-"""Import only new G1 rigid modules with the Explorer FBX settings and stock finishes."""
+"""Import changed rigid modules. Assign stock Explorer finishes and portable source links."""
 from pathlib import Path
 import os,json,unreal as ue
-project=Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())).resolve()
-root='/Game/Vehicles/Nomad'
+project=Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
+generation=os.environ.get('NOMAD_GENERATION','G1')
+assert generation in ('G1','G2')
+suffix='/G2' if generation=='G2' else ''
+prefix='SM_NM2_' if suffix else 'SM_NM_'
+root='/Game/Vehicles/Nomad'+suffix
 ex='/Game/Vehicles/Explorer'
-art=project/'ArtSource/Nomad'
-fbx=project/'Saved/Nomad/FBX'
+art=project/('ArtSource/Nomad'+suffix)
+fbx=art/'Interchange'
 lib=ue.EditorAssetLibrary
 tools=ue.AssetToolsHelpers.get_asset_tools()
 sm=ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
@@ -14,10 +18,16 @@ spec=json.loads((art/'Checks/Assembly.json').read_text())
 mobile=ue.load_asset(ex+'/Finishes/M_EX_Mobile')
 glass=ue.load_asset('/Game/Earth/EarthCommand/Engineering/Production/Materials/M_ODY_ProductionGlass')
 assert mobile and glass
+def link(mesh):
+    for i in range(4):assert (fbx/f'LOD{i}'/(mesh.get_name()+'.fbx')).is_file()
+    ue.SystemLibrary.execute_console_command(None,'Odyssey.Nomad.LinkSources '+generation+' '+mesh.get_name())
+    assert lib.save_loaded_asset(mesh,False)
 def model(name):
-    asset='SM_NM_'+name
+    asset=prefix+name
     if name not in os.environ.get("NOMAD_REIMPORT","").split(",") and lib.does_asset_exist(root+'/Modules/'+asset):
-        return ue.load_asset(root+'/Modules/'+asset)
+        mesh=ue.load_asset(root+'/Modules/'+asset)
+        if os.environ.get('NOMAD_RELINK')=='1':link(mesh)
+        return mesh
     ui=ue.FbxImportUI()
     ui.automated_import_should_detect_type=False
     ui.mesh_type_to_import=ue.FBXImportType.FBXIT_STATIC_MESH
@@ -71,14 +81,16 @@ def model(name):
             assert sm.get_lod_material_slot(mesh,l,0)==mobile_index
     assert sm.set_lod_screen_sizes(mesh,[1,.40,.175,.049])
     mesh.set_minimum_lod_for_platform('Android',2)
-    assert lib.save_loaded_asset(mesh,False)
+    link(mesh)
     return mesh
 
 loaded={}
 stats={}
 for key,name,group,_,_ in spec['instances']:
     if name not in loaded:
-        loaded[name]=model(name) if name in spec['parts'] else ue.load_asset(ex+'/Modules/SM_'+name)
+        if name in spec['parts']:loaded[name]=model(name)
+        elif name in spec.get('inherited',[]):loaded[name]=ue.load_asset('/Game/Vehicles/Nomad/Modules/SM_NM_'+name)
+        else:loaded[name]=ue.load_asset(ex+'/Modules/SM_'+name)
     obj=loaded[name]
     assert obj and sm.get_lod_count(obj)==4 and obj.get_minimum_lod_for_platform('Android')==2,name
     assert all(slot.material_interface for slot in obj.static_materials),name

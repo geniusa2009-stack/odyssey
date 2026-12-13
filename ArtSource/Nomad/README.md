@@ -1,5 +1,7 @@
 # ODYSSEY NOMAD · G1
 
+Locked production baseline from commit `6f8c473e16b996302b0c803640f65b861e0c2a5e`. Keep the original package paths `/Game/Vehicles/Nomad/Modules` so existing configurations and saves work. The development repository contains the original Explorer and crew history, master, 104 editable interchange files, source scripts and evidence. `Checks/Integration.json` records the post-transfer check.
+
 Open the existing `Odyssey.uproject` with its Git LFS objects present. Run `/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice` in game mode. The surface complex spawns `AOdysseyNomad` at gate offset **+30 m X, −51.5 m Y**, beside Pathfinder. The stock controls use the following defaults.
 
 1. Approach the port panel just ahead of the door. Stay clear of the stair sweep, face the panel and press **E**. Walk up the deployed treads, cross to the centre aisle and approach the left seat.
@@ -12,7 +14,7 @@ Open the existing `Odyssey.uproject` with its Git LFS objects present. Run `/Gam
 - Keep this project together. `Content/Vehicles/Nomad/Modules` contains 26 new rigid meshes. The assembler also references both Explorer seats, throttle, stick and two display meshes, including a second navigation display on the passenger side. All 44 instances use the existing finish library. The two nested survey slides disappear when the tray is closed.
 - `Source/OdysseyGameplay/Private/OdysseyNomad.cpp` extends the existing rover. `NomadLayout.inl` holds the master pivots and 25 cabin and entry proxies. The hull, four moving tyre proxies and survey pad are separate. Use `PayloadInterface` and `SetMissionPayload` for a replacement science cassette. Pass a null mesh to restore it while parked.
 - The seat transition, input router, camera profiles, HUD, crew animation and inspection drone stay in the shared project. Use `NavigateTo`, inherited `SetAutopilotRoute` and `ReturnToBase` for route commands. These use the existing waypoint controller. Pressure status is represented by access and drive interlocks. No gas simulation or new particle system was added.
-- The Blender master uses metres, +Y forward and +Z up. The Unreal actor uses centimetres, +X forward and a 79 cm nominal hub height. Wheel diameter is 1.58 m, track 3.46 m and wheelbase 4.20 m. `Source/build.py` regenerates the master from `Source/nomad.py` with Blender 4.5, exports temporary FBX files under `Saved/Nomad/FBX` and rewrites the layout. Preserve direct artist edits before regenerating. In the editor run `Source/import_nomad.py` with the Python plugin. Set `NOMAD_REIMPORT` to a comma-separated list of changed module names for existing assets.
+- The Blender master uses metres, +Y forward and +Z up. The Unreal actor uses centimetres, +X forward and a 79 cm nominal hub height. Wheel diameter is 1.58 m, track 3.46 m and wheelbase 4.20 m. The locked master is the reference. `Source/export_master.py` opens it in Blender 4.5, verifies the saved hash and exports its mesh data to `Interchange/LOD0` through `LOD3`. For a recovery, use `Source/import_nomad.py` in Unreal with the Python plugin. The script resolves all four FBX paths relative to each mesh package. The historic `Source/build.py` is kept for provenance and would regenerate the original geometry.
 
 ## Verification
 
