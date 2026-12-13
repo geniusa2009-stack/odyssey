@@ -106,6 +106,7 @@ struct FCrewProxy final : FAnimInstanceProxy
 	FVector LastLocation = FVector::ZeroVector;
 	float ReachWeight = 0, Seat = 0, Air = 0, Phase = 0, Pace = 0, Run = 0, Clock = 0;
 	float LookYaw = 0, LookPitch = 0, Bank = 0, LastYaw = 0, Turn = 0;
+	float LegOffset = 0.f, ShoulderScale = 1.f;
 	bool bReady = false;
 
 	virtual void CacheBones() override
@@ -131,6 +132,8 @@ struct FCrewProxy final : FAnimInstanceProxy
 		FAnimInstanceProxy::PreUpdate(Instance, Dt);
 		const auto* Hero = Cast<AOdysseyPlayerCharacter>(Instance->TryGetPawnOwner());
 		if (!Hero) return;
+		LegOffset = Hero->Avatar->LegOffsetCm();
+		ShoulderScale = Hero->Avatar->ShoulderScale();
 		const bool bAisle = Hero->ActorHasTag(TEXT("Odyssey.Aisle"));
 		const auto* Vehicle = bAisle ? nullptr : Cast<AOdysseyVehicleBase>(Hero->GetAttachParentActor());
 		const auto* Explorer = Cast<AOdysseyExplorer>(Vehicle);
@@ -205,12 +208,26 @@ struct FCrewProxy final : FAnimInstanceProxy
 	{
 		Output.ResetToRefPose();
 		if (!bReady) return true;
+		// Fit all leader-pose garments together. The existing solve still receives
+		// unmodified pad, pedal and grip targets in the same component space.
+		if (LegOffset!=0.f || ShoulderScale!=1.f)
+		{
+			for (const FLimb& L : Limbs)
+			{
+				for (FIndex Bone : {L.Calf,L.Foot})
+				{
+					const FVector D = Output.Pose[Bone].GetTranslation();
+					Output.Pose[Bone].SetTranslation(D + D.GetSafeNormal()*(.5*LegOffset));
+				}
+				Output.Pose[L.Upper].SetTranslation(Output.Pose[L.Upper].GetTranslation()*ShoulderScale);
+			}
+		}
 		FBodyPose Body{Output.Pose, MeshToBody};
 		const double Sitting = FMath::SmoothStep(0.f, 1.f, Seat);
 		const double Breath = FMath::Sin(Clock * 1.85f);
 		const double Sway = FMath::Sin(Phase*2.*PI)*Pace;
 		const double Bob = (.9 + 1.4*Run) * FMath::Cos(Phase*4.*PI)*Pace;
-		const double Height = 94.5 - 5.3*Pace - 3.*Run + Bob + .32*Breath - 7.*Air;
+		const double Height = 94.5 + LegOffset - 5.3*Pace - 3.*Run + Bob + .32*Breath - 7.*Air;
 		const FVector Hips = FMath::Lerp(FVector(.7,Sway*2.,Height),FVector(.5,0,65.),Sitting);
 		Output.Pose[Pelvis].SetTranslation(Body.At(Output.Pose.GetParentBoneIndex(Pelvis)).InverseTransformPosition(Hips));
 		const FRotator Torso(FMath::Lerp(-5.*Run + .5*Breath, 11.5 + .4*Breath,Sitting),Sway*4.,Bank+Turn*3.);
@@ -230,7 +247,7 @@ struct FCrewProxy final : FAnimInstanceProxy
 			Body.Rotate(L.Foot, FQuat::Slerp(Ground, FRotator(9,0,0).Quaternion(), Sitting)*SoleRotation);
 			const double ReachAlpha = I ? ReachWeight*(1.-Sitting) : 0.;
 			const FVector Swing(6. + ArmSwing*(19. + 11.*Run) + 8.*Run, Side*(25.+Air*9.),
-				95. + 12.*Run + 6.*FMath::Abs(ArmSwing) + 14.*Air + .42*Breath);
+				95. + LegOffset + 12.*Run + 6.*FMath::Abs(ArmSwing) + 14.*Air + .42*Breath);
 			const FVector Direction = FMath::Lerp(FVector(.17,-Side*.10,-.98),FVector(1.,0,-.15),FMath::Max(Sitting,ReachAlpha)).GetSafeNormal();
 			const double PalmLength = L.Palm.IsValid() ? FVector::Distance(Body.At(L.Palm).GetLocation(),Body.At(L.Wrist).GetLocation()) : 8.;
 			const FVector Wrist = FMath::Lerp(FMath::Lerp(Swing,Reach-Direction*PalmLength,ReachAlpha), Hands[I]-Direction*PalmLength,Sitting);

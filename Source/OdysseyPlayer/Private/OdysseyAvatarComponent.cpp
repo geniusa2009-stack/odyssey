@@ -28,6 +28,48 @@ namespace
 		return FSoftObjectPath(FString::Printf(TEXT("/Game/Characters/Master01/Meshes/SK_M01_%s.SK_M01_%s"), Part, Part));
 	}
 
+	struct FCrewFit
+	{
+		const TCHAR* Hair;
+		float LegOffset;
+		float Width;
+	};
+	// Keep the reference pose, suit, capsule and seat anchors common to the fleet.
+	constexpr FCrewFit Fits[] = {
+		{TEXT("short02"),0.f,1.f}, {TEXT("short04"),4.6f,1.055f},
+		{TEXT("bob02"),-5.5f,.923f}, {TEXT("afro01"),1.9f,.965f},
+		{TEXT("short03"),-2.7f,.946f}, {TEXT("short04"),2.8f,1.02f}
+	};
+
+	int32 IdentityOf(const FString& Preset)
+	{
+		for (int32 I=2; I<=UE_ARRAY_COUNT(Fits); ++I)
+		{
+			if (Preset == FString::Printf(TEXT("face_%02d"), I) ||
+				Preset == FString::Printf(TEXT("ODYSSEY_CREW_%02d"), I)) return I;
+		}
+		return 1;
+	}
+
+	FSoftObjectPath CrewAsset(const TCHAR* Folder, const FString& Name)
+	{
+		return FSoftObjectPath(FString::Printf(TEXT("/Game/Characters/Crew/%s/%s.%s"),Folder,*Name,*Name));
+	}
+
+	TArray<FSoftObjectPath> IdentityPaths(int32 Number)
+	{
+		if (Number==1) return {CrewPath(TEXT("Head")),CrewPath(TEXT("Hair"))};
+		TArray<FSoftObjectPath> Paths {
+			CrewAsset(TEXT("Meshes"),FString::Printf(TEXT("SK_C%02d_Head"),Number)),
+			CrewAsset(TEXT("Meshes"),FString::Printf(TEXT("SK_Hair_%s"),Fits[Number-1].Hair)),
+			CrewAsset(TEXT("Materials"),FString::Printf(TEXT("MI_C%02d_Hair"),Number))
+		};
+#if PLATFORM_ANDROID || PLATFORM_IOS
+		Paths.Add(CrewAsset(TEXT("Materials"),FString::Printf(TEXT("MI_C%02d_SkinLite"),Number)));
+#endif
+		return Paths;
+	}
+
 	const TCHAR* OutfitName(EOdysseyOutfit Outfit)
 	{
 		switch (Outfit)
@@ -105,6 +147,7 @@ void UOdysseyAvatarComponent::EndPlay(const EEndPlayReason::Type Reason)
 	HiddenFor.Reset();
 	bLocalHeadHidden = false;
 	if (WardrobeHandle.IsValid()) WardrobeHandle->CancelHandle();
+	if (IdentityHandle.IsValid()) IdentityHandle->CancelHandle();
 	if (LoadHandle.IsValid())
 	{
 		LoadHandle->CancelHandle();
@@ -147,11 +190,64 @@ void UOdysseyAvatarComponent::ApplySpec(const FOdysseyAvatarSpec& NewSpec)
 	if (Body && Body->GetSkeletalMeshAsset())
 	{
 		ClearPlaceholder();
+		if (Head) RequestIdentity();
 		ApplyColors();
 		ApplyLod();
 		return;
 	}
 	RequestMesh();
+}
+
+bool UOdysseyAvatarComponent::SelectCrew(int32 Number)
+{
+	if (Number<1 || Number>UE_ARRAY_COUNT(Fits)) return false;
+	FOdysseyAvatarSpec Next = Spec;
+	Next.FacePreset = FString::Printf(TEXT("ODYSSEY_CREW_%02d"), Number);
+	ApplySpec(Next);
+	return true;
+}
+
+float UOdysseyAvatarComponent::LegOffsetCm() const { return Fits[CrewNumber-1].LegOffset; }
+float UOdysseyAvatarComponent::ShoulderScale() const { return Fits[CrewNumber-1].Width; }
+
+void UOdysseyAvatarComponent::RequestIdentity()
+{
+	if (IdentityHandle.IsValid())
+	{
+		IdentityHandle->CancelHandle();
+		IdentityHandle.Reset();
+	}
+	const int32 Desired = IdentityOf(Spec.FacePreset);
+	if (Desired==CrewNumber) return;
+	IdentityHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(IdentityPaths(Desired),
+		FStreamableDelegate::CreateUObject(this, &UOdysseyAvatarComponent::IdentityReady));
+}
+
+void UOdysseyAvatarComponent::IdentityReady()
+{
+	const TSharedPtr<FStreamableHandle> KeepAlive = MoveTemp(IdentityHandle);
+	const int32 Desired = IdentityOf(Spec.FacePreset);
+	const auto Paths = IdentityPaths(Desired);
+	auto* FaceAsset = Cast<USkeletalMesh>(Paths[0].ResolveObject());
+	auto* HairAsset = Cast<USkeletalMesh>(Paths[1].ResolveObject());
+	auto* Body = CastChecked<ACharacter>(GetOwner())->GetMesh();
+	if (!Head || !Hair || !FaceAsset || !HairAsset || !Body->GetSkeletalMeshAsset() ||
+		FaceAsset->GetSkeleton()!=Body->GetSkeletalMeshAsset()->GetSkeleton() ||
+		HairAsset->GetSkeleton()!=FaceAsset->GetSkeleton())
+	{
+		UE_LOG(LogOdysseyAvatar, Warning, TEXT("Incomplete crew identity %d. Keeping previous selection."),Desired);
+		return;
+	}
+	CrewNumber = Desired;
+	Head->EmptyOverrideMaterials();
+	Hair->EmptyOverrideMaterials();
+	Head->SetSkeletalMeshAsset(FaceAsset);
+	Hair->SetSkeletalMeshAsset(HairAsset);
+	Head->SetLeaderPoseComponent(Body,true);
+	Hair->SetLeaderPoseComponent(Body,true);
+	Hair->SetVisibility(CurrentHelmet==EOdysseyHelmet::Off);
+	ApplyColors();
+	ApplyLod();
 }
 
 void UOdysseyAvatarComponent::RequestMesh()
@@ -162,12 +258,11 @@ void UOdysseyAvatarComponent::RequestMesh()
 		if (Config->bPlaceholderWhenNoMesh) BuildPlaceholder();
 		return;
 	}
-	if (LoadHandle.IsValid() && LoadHandle->IsLoadingInProgress()) return;
+	if (LoadHandle.IsValid() && LoadHandle->IsLoadingInProgress()) LoadHandle->CancelHandle();
 	TArray<FSoftObjectPath> Paths { Config->PlayerMesh.ToSoftObjectPath() };
 	if (Config->PlayerMesh.ToSoftObjectPath() == CrewPath(TEXT("Flight")))
 	{
-		Paths.Add(CrewPath(TEXT("Head")));
-		Paths.Add(CrewPath(TEXT("Hair")));
+		Paths.Append(IdentityPaths(IdentityOf(Spec.FacePreset)));
 	}
 	if (!Config->PlayerAnimClass.IsNull()) Paths.Add(Config->PlayerAnimClass.ToSoftObjectPath());
 	// Placeholder while the mesh streams in (it may live in a later Play Asset Delivery pack).
@@ -210,9 +305,12 @@ void UOdysseyAvatarComponent::AttachCrewParts()
 {
 	auto* Character = CastChecked<ACharacter>(GetOwner());
 	auto* Body = Character->GetMesh();
-	auto* FaceAsset = Cast<USkeletalMesh>(CrewPath(TEXT("Head")).ResolveObject());
-	auto* HairAsset = Cast<USkeletalMesh>(CrewPath(TEXT("Hair")).ResolveObject());
+	const int32 Desired = IdentityOf(Spec.FacePreset);
+	const auto Paths = IdentityPaths(Desired);
+	auto* FaceAsset = Cast<USkeletalMesh>(Paths[0].ResolveObject());
+	auto* HairAsset = Cast<USkeletalMesh>(Paths[1].ResolveObject());
 	if (!FaceAsset || !HairAsset) return;
+	CrewNumber = Desired;
 	auto CreatePart = [&](const TCHAR* Name, USkeletalMesh* Asset)
 	{
 		auto* Part = NewObject<USkeletalMeshComponent>(Character, FName(Name));
@@ -419,8 +517,22 @@ void UOdysseyAvatarComponent::ApplyColors()
 				const FString* Default = Defaults.Find(Slot.Value);
 				if (Index == INDEX_NONE || !Hex || !Default) continue;
 				UMaterialInterface* Base = Part->GetSkeletalMeshAsset()->GetMaterials()[Index].MaterialInterface;
+				if (CrewNumber>1 && Slot.Key == TEXT("Skin"))
+				{
+					// Bare hands on the Base uniform share the selected head's complexion.
+					const int32 Skin = Head->GetMaterialIndex(TEXT("Skin"));
+					if (Skin!=INDEX_NONE) Base = Head->GetSkeletalMeshAsset()->GetMaterials()[Skin].MaterialInterface;
+				}
+				if (CrewNumber>1 && Slot.Key == TEXT("Hair"))
+				{
+					if (auto* Dye = Cast<UMaterialInterface>(IdentityPaths(CrewNumber)[2].TryLoad())) Base = Dye;
+				}
 #if PLATFORM_ANDROID || PLATFORM_IOS
-				if (Slot.Key == TEXT("Skin") || Slot.Key == TEXT("Suit"))
+				if (CrewNumber>1 && Slot.Key == TEXT("Skin"))
+				{
+					if (auto* Lite = Cast<UMaterialInterface>(IdentityPaths(CrewNumber).Last().TryLoad())) Base = Lite;
+				}
+				else if (Slot.Key == TEXT("Skin") || Slot.Key == TEXT("Suit"))
 				{
 					const FString Path = FString::Printf(TEXT("/Game/Characters/Master01/Materials/MI_M01_%sLite.MI_M01_%sLite"),
 						*Slot.Key.ToString(), *Slot.Key.ToString());

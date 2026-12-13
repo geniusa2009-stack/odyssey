@@ -43,6 +43,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Odyssey|Avatar") void SetExpression(float Smile, float Concern, float JawOpen, float Rounded);
 	UFUNCTION(BlueprintPure, Category = "Odyssey|Avatar") EOdysseyOutfit GetOutfit() const { return CurrentOutfit; }
 	UFUNCTION(BlueprintPure, Category = "Odyssey|Avatar") EOdysseyHelmet GetHelmet() const { return CurrentHelmet; }
+	// Apply a complete identity through the same facePreset used by the saved avatar.
+	UFUNCTION(BlueprintCallable, Category = "Odyssey|Avatar") bool SelectCrew(int32 Number);
+	UFUNCTION(BlueprintPure, Category = "Odyssey|Avatar") int32 GetCrewNumber() const { return CrewNumber; }
+	float LegOffsetCm() const;
+	float ShoulderScale() const;
+	USkeletalMeshComponent* GetHair() const { return Hair; }
 	bool HasCrewBody() const { return Head != nullptr; }
 	USkeletalMeshComponent* GetHead() const { return Head; }
 	void UpdateLocalView(bool bFirstPerson);
@@ -60,6 +66,8 @@ private:
 	void RequestMesh();
 	void OnMeshLoaded();
 	void AttachCrewParts();
+	void RequestIdentity();
+	void IdentityReady();
 	void OutfitReady();
 	void BuildPlaceholder();
 	void ClearPlaceholder();
@@ -68,6 +76,8 @@ private:
 	UFUNCTION() void HandleSettingsChanged();
 
 	FOdysseyAvatarSpec Spec;
+	int32 CrewNumber = 1;
+	TSharedPtr<FStreamableHandle> IdentityHandle;
 	TSharedPtr<FStreamableHandle> LoadHandle;
 	TSharedPtr<FStreamableHandle> WardrobeHandle;
 	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Head;

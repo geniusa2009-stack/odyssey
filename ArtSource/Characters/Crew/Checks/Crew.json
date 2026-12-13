@@ -1,0 +1,215 @@
+{
+  "baseline": "f31fa06ee41e4b4e8ea35242cac3df299068ff03",
+  "engine": "Unreal 5.8.4, Mac, NullRHI, Earth Command, Explorer G1",
+  "android": "NOT VERIFIED (ADB had no attached device)",
+  "visuals": "Blender 4.5.3 Cycles. Cockpit_06 uses the in-game bone and Explorer transforms in Checks/Cockpit_06.csv.",
+  "rig": {
+    "skeleton": "SK_M01_Flight_Skeleton",
+    "bones": 55,
+    "control_rig": "CR_M01",
+    "controls": 13,
+    "blueprint": "ABP_M01"
+  },
+  "material_bindings": {
+    "meshes": 17,
+    "slots": 52
+  },
+  "mobile": "Flight suit, head and hair at LOD2",
+  "tests": [
+    {
+      "test": "Odyssey.Character.Crew.Compatibility.ODYSSEY_CREW_01",
+      "result": "Success",
+      "errors": 0,
+      "warnings": 6,
+      "route_steps": 31,
+      "grip_error_cm": [
+        0.0,
+        0.0
+      ],
+      "eye_camera_cm": 1.35,
+      "role": "Pilot / Commander",
+      "flight_triangles": [
+        43094,
+        10770,
+        5383,
+        2690
+      ],
+      "suit_checks": [
+        "Flight",
+        "EVA sealed",
+        "EVA open",
+        "Field",
+        "Base"
+      ],
+      "rover_seat_cm": 9.01,
+      "aircraft_seat_cm": 9.01
+    },
+    {
+      "test": "Odyssey.Character.Crew.Compatibility.ODYSSEY_CREW_02",
+      "result": "Success",
+      "errors": 0,
+      "warnings": 2,
+      "route_steps": 31,
+      "grip_error_cm": [
+        0.0,
+        0.0
+      ],
+      "eye_camera_cm": 1.27,
+      "role": "Flight Engineer",
+      "flight_triangles": [
+        39888,
+        9969,
+        4983,
+        2490
+      ],
+      "suit_checks": [
+        "Flight",
+        "EVA sealed",
+        "EVA open",
+        "Field",
+        "Base"
+      ],
+      "rover_seat_cm": 9.01,
+      "aircraft_seat_cm": 9.01
+    },
+    {
+      "test": "Odyssey.Character.Crew.Compatibility.ODYSSEY_CREW_03",
+      "result": "Success",
+      "errors": 0,
+      "warnings": 0,
+      "route_steps": 31,
+      "grip_error_cm": [
+        0.0,
+        0.0
+      ],
+      "eye_camera_cm": 1.22,
+      "role": "Planetary Scientist",
+      "flight_triangles": [
+        41462,
+        10361,
+        5180,
+        2589
+      ],
+      "suit_checks": [
+        "Flight",
+        "EVA sealed",
+        "EVA open",
+        "Field",
+        "Base"
+      ],
+      "rover_seat_cm": 9.01,
+      "aircraft_seat_cm": 9.01
+    },
+    {
+      "test": "Odyssey.Character.Crew.Compatibility.ODYSSEY_CREW_04",
+      "result": "Success",
+      "errors": 0,
+      "warnings": 2,
+      "route_steps": 31,
+      "grip_error_cm": [
+        0.0,
+        0.0
+      ],
+      "eye_camera_cm": 1.16,
+      "role": "Systems Engineer",
+      "flight_triangles": [
+        43298,
+        10820,
+        5409,
+        2704
+      ],
+      "suit_checks": [
+        "Flight",
+        "EVA sealed",
+        "EVA open",
+        "Field",
+        "Base"
+      ],
+      "rover_seat_cm": 9.01,
+      "aircraft_seat_cm": 9.01
+    },
+    {
+      "test": "Odyssey.Character.Crew.Compatibility.ODYSSEY_CREW_05",
+      "result": "Success",
+      "errors": 0,
+      "warnings": 0,
+      "route_steps": 31,
+      "grip_error_cm": [
+        0.0,
+        0.0
+      ],
+      "eye_camera_cm": 1.05,
+      "role": "Medical / Life Support",
+      "flight_triangles": [
+        41956,
+        10486,
+        5242,
+        2621
+      ],
+      "suit_checks": [
+        "Flight",
+        "EVA sealed",
+        "EVA open",
+        "Field",
+        "Base"
+      ],
+      "rover_seat_cm": 9.01,
+      "aircraft_seat_cm": 9.01
+    },
+    {
+      "test": "Odyssey.Character.Crew.Compatibility.ODYSSEY_CREW_06",
+      "result": "Success",
+      "errors": 0,
+      "warnings": 0,
+      "route_steps": 31,
+      "grip_error_cm": [
+        0.0,
+        0.0
+      ],
+      "eye_camera_cm": 0.98,
+      "role": "Mission Specialist",
+      "flight_triangles": [
+        40788,
+        10194,
+        5097,
+        2545
+      ],
+      "suit_checks": [
+        "Flight",
+        "EVA sealed",
+        "EVA open",
+        "Field",
+        "Base"
+      ],
+      "rover_seat_cm": 9.01,
+      "aircraft_seat_cm": 9.01
+    },
+    {
+      "test": "Odyssey.Character.Crew.Flight.ODYSSEY_CREW_06",
+      "result": "Success",
+      "errors": 0,
+      "warnings": 4,
+      "route_steps": 37,
+      "grip_error_cm": [
+        0.0,
+        0.0
+      ],
+      "eye_camera_cm": 1.49,
+      "flight": [
+        "15 ControlPower (0.23 s)",
+        "16 Systems self-test (3.00 s)",
+        "17 ControlMode (0.23 s)",
+        "18 ControlIgnition (0.23 s)",
+        "19 Manual liftoff and control response (5.43 s)",
+        "20 Landing assist and touchdown (17.78 s)",
+        "21 Stand beside pilot seat (2.38 s)",
+        "36 Walk back onto pad (1.27 s)"
+      ],
+      "capture_sha256": "80f8d38e2942a8b9ba8ce06e69637f8b998128c09de59ba5b90c73c93d4b0f3d"
+    }
+  ],
+  "warning_sources": [
+    "Offline demo backend readiness checks on localhost",
+    "Engine resource cleanup at transient test spawn"
+  ]
+}
