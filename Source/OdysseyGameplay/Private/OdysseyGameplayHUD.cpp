@@ -1,4 +1,5 @@
 #include "OdysseyGameplayHUD.h"
+#include "OdysseySpider.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Fonts/FontMeasure.h"
@@ -178,6 +179,38 @@ int32 UOdysseyGameplayHUD::NativePaint(const FPaintArgs& Args, const FGeometry& 
 		Centred(Out, L + 1, G, FVector2f(Size.X * 0.5f, M + S * 0.07f), FString::Printf(TEXT("CAM  %s"), *CameraName), Small, Al(White, 0.55f));
 	}
 
+	// The touchdown plot follows the four actual knuckles in chassis space.
+	const auto* WalkerPawn = Cast<AOdysseySpider>(GetOwningPlayerPawn());
+	if (const auto* Spider = WalkerPawn)
+	{
+		const auto* ViewManager = Cast<AOdysseyPlayerCameraManager>(GetOwningPlayer()->PlayerCameraManager);
+		const FName Profile = ViewManager ? ViewManager->GetActiveProfileId() : NAME_None;
+		const bool bCabin = Profile==TEXT("cockpit") || Profile==TEXT("wide");
+		const FVector2f Origin = bCabin ? FVector2f(Size.X*.5f,S*.804f) : FVector2f(Size.X-M-.15f*S,.60f*S);
+		Panel(Out,L,G,Origin-FVector2f(.125f,.085f)*S,FVector2f(.25f,.17f)*S,.78f);
+		auto Plot=[&](const FVector& V){return Origin+FVector2f(V.Y,-V.X)*(S*.000157f);};
+		auto Segment=[&](FVector2f StartPoint,FVector2f EndPoint,FLinearColor Color,float Weight)
+		{
+			TArray<FVector2f> Points{StartPoint,EndPoint};
+			FSlateDrawElement::MakeLines(Out,L+2,G.ToPaintGeometry(),Points,ESlateDrawEffect::None,Color,true,Weight*S);
+		};
+		Panel(Out,L+1,G,Origin-FVector2f(.019f,.027f)*S,FVector2f(.038f,.054f)*S,.8f);
+		Segment(Origin,Origin-FVector2f(0,.021f)*S,Amber,.004f);
+		for(int32 I=0;I<4;++I)
+		{
+			const auto& Leg=Spider->Limb(I);
+			const FLinearColor Tint=Leg.bLimited?Red:Leg.bContact?Ion:Amber;
+			const FVector2f Hub=Plot(Leg.Hub);
+			const float Yaw=FMath::DegreesToRadians(Leg.Yaw);
+			const FVector2f Tread=FVector2f(FMath::Sin(Yaw),-FMath::Cos(Yaw))*(.011f*S);
+			Segment(Plot(FVector(I<2?119:-119,I%2?146:-146,45)),Plot(Leg.Knee),Tint,.003f);
+			Segment(Plot(Leg.Knee),Hub,Tint,.003f);
+			Segment(Hub-Tread,Hub+Tread,Tint,.009f);
+			const FVector2f Position(Origin.X+(I%2?.070f:-.111f)*S,Hub.Y-.012f*S);
+			Text(Out,L+3,G,Position,FString::Printf(TEXT("%.0f%%"),Leg.Load*100),Small,Tint);
+			Segment(Position+FVector2f(0,.024f)*S,Position+FVector2f(.038f*Leg.Extension/252.f,.024f)*S,Tint,.002f);
+		}
+	}
 	if (bVehicle)
 	{
 		// title + authority + power (top left)
@@ -191,19 +224,47 @@ int32 UOdysseyGameplayHUD::NativePaint(const FPaintArgs& Args, const FGeometry& 
 
 		// primary telemetry block (left)
 		const FVector2f B(M, S * 0.30f);
-		const FVector2f BS(S * 0.36f, S * 0.30f);
-		Panel(Out, L, G, B, BS);
+		const FVector2f BS(S * 0.36f, S * (WalkerPawn ? .448f : .30f));
+		Panel(Out, L, G, B, BS, WalkerPawn ? .77f : .55f);
 		const bool bMetricSpeed = Data.Context == EOdysseyControlContext::Rover;
 		const FString Spd = bMetricSpeed ? FString::Printf(TEXT("%.0f km/h"), Data.SpeedMs * 3.6) : FString::Printf(TEXT("%.1f m/s"), Data.SpeedMs);
 		Text(Out, L + 1, G, B + FVector2f(S * 0.015f, S * 0.01f), Spd, Big, White);
-		const FString Row1 = FString::Printf(TEXT("ALT %.1f m   V/S %+.1f"), Data.AltitudeM, Data.VerticalSpeedMs);
-		const FString Row2 = FString::Printf(TEXT("H/S %.1f   HDG %03.0f°"), Data.HorizontalSpeedMs, Data.HeadingDeg);
+		const FString Row1 = WalkerPawn ? FString::Printf(TEXT("BATT %.0f%%     BEARING %03.0f°"),Data.Fuel*100,Data.HeadingDeg) : FString::Printf(TEXT("ALT %.1f m   V/S %+.1f"), Data.AltitudeM, Data.VerticalSpeedMs);
+		const FString Row2 = WalkerPawn ? FString::Printf(TEXT("SPEED %.2f m/s"),Data.HorizontalSpeedMs) : FString::Printf(TEXT("H/S %.1f   HDG %03.0f°"), Data.HorizontalSpeedMs, Data.HeadingDeg);
 		Text(Out, L + 1, G, B + FVector2f(S * 0.015f, S * 0.07f), Row1, Small, White);
 		Text(Out, L + 1, G, B + FVector2f(S * 0.015f, S * 0.10f), Row2, Small, White);
 		Text(Out, L + 1, G, B + FVector2f(S * 0.015f, S * 0.14f), TEXT("THR"), Small, Al(White, 0.7f));
 		Bar(Out, L + 1, G, B + FVector2f(S * 0.07f, S * 0.148f), FVector2f(BS.X - S * 0.09f, S * 0.012f), Data.Throttle, Ion);
 		Text(Out, L + 1, G, B + FVector2f(S * 0.015f, S * 0.18f), Data.Context == EOdysseyControlContext::Rocket || Data.Context == EOdysseyControlContext::Aircraft ? TEXT("FUEL") : TEXT("BATT"), Small, Al(White, 0.7f));
 		Bar(Out, L + 1, G, B + FVector2f(S * 0.07f, S * 0.188f), FVector2f(BS.X - S * 0.09f, S * 0.012f), Data.Fuel, Data.Fuel < 0.15f ? Amber : Green);
+
+		if (WalkerPawn)
+		{
+			// Cross-track soundings relative to the floor under the cabin.
+			const FVector2f Map = B + FVector2f(.034f,.404f)*S;
+			const float Tangent = FMath::Tan(FMath::DegreesToRadians(WalkerPawn->Limb(0).Yaw));
+			TArray<FVector2f> Path;
+			for (int Row=0; Row<6; ++Row)
+			{
+				const float Distance = float(Row+1);
+				const float Lateral = WalkerPawn->SteerMode()==AOdysseySpider::Steering::Crab
+					? Distance*Tangent : .5f*Distance*Distance*Tangent/4.74f;
+				Path.Add(Map + FVector2f(.116f+Lateral*.038f,-.030f*Row)*S);
+				for (int J=0; J<5; ++J)
+				{
+					const float Rise = WalkerPawn->Sounding(Row,J);
+					const FLinearColor Tile = Rise < -30 ? Red : Rise > 30 ? Amber : Ion;
+					const float Intensity = FMath::Clamp(.23f + FMath::Abs(Rise)*.008f,.23f,.88f);
+					const FVector2f Mid = Map + FVector2f(J*.058f,-Row*.030f)*S;
+					TArray<FVector2f> Ends{Mid-FVector2f(.022f*S,0),Mid+FVector2f(.022f*S,0)};
+					FSlateDrawElement::MakeLines(Out,L+1,G.ToPaintGeometry(),Ends,ESlateDrawEffect::None,Al(Tile,Intensity),false,S*.021f);
+				}
+			}
+			FSlateDrawElement::MakeLines(Out,L+2,G.ToPaintGeometry(),Path,ESlateDrawEffect::None,White,true,S*.003f);
+			Text(Out,L+2,G,B+FVector2f(.015f,.211f)*S,TEXT("TERRAIN    /    PROJECTED PATH"),Small,White);
+			Text(Out,L+2,G,B+FVector2f(.293f,.24f)*S,TEXT("6 m"),Mono,White);
+			Text(Out,L+2,G,B+FVector2f(.293f,.392f)*S,TEXT("1 m"),Mono,White);
+		}
 
 		// attitude indicator (aircraft / rocket / drone)
 		if (Data.Context != EOdysseyControlContext::Rover)
@@ -233,7 +294,7 @@ int32 UOdysseyGameplayHUD::NativePaint(const FPaintArgs& Args, const FGeometry& 
 		FVector2f RP(Size.X - M - RW, S * 0.30f);
 		if (Data.Lines.Num() > 0)
 		{
-			Panel(Out, L, G, RP - FVector2f(S * 0.01f, S * 0.01f), FVector2f(RW, S * 0.028f * Data.Lines.Num() + S * 0.02f));
+			Panel(Out, L, G, RP - FVector2f(S * 0.01f, S * 0.01f), FVector2f(RW, S * 0.028f * Data.Lines.Num() + S * 0.02f), WalkerPawn ? .77f : .55f);
 			for (const FString& Line : Data.Lines)
 			{
 				Text(Out, L + 1, G, RP, Line, Small, White);

@@ -1,0 +1,63 @@
+{
+  "replayed": {
+    "Crawl": {
+      "trace_sha256": "771b712b43d3c4b38d90fc6d9d41a8cfd552bc0f822a37c5b173d731df7fc512",
+      "max_joint_error_mm": 0.000634,
+      "limbs": 4
+    },
+    "Step": {
+      "trace_sha256": "bfadc95433bcbfd7a805f1dba48526305160f3c2b1cf503e43bdb7ee1fc116a4",
+      "max_joint_error_mm": 0.00091,
+      "limbs": 4
+    },
+    "Trench": {
+      "trace_sha256": "45ccc663c95bba728f54fa33ef47dc29f8fceff0dca3aa9e239601613483778e",
+      "max_joint_error_mm": 0.000763,
+      "limbs": 4
+    }
+  },
+  "collections": [
+    "BODY",
+    "CABIN",
+    "GLASS",
+    "LIMB_FL",
+    "LIMB_FR",
+    "LIMB_RL",
+    "LIMB_RR",
+    "WHEELS",
+    "ACTUATORS",
+    "JOINTS",
+    "SUSPENSION",
+    "STEERING",
+    "INTERIOR",
+    "SEATS",
+    "SENSORS",
+    "LIGHTS",
+    "PAYLOAD",
+    "COLLISION",
+    "LODS"
+  ],
+  "sha256": "87a3fcd114cb6cf3f853fd428b506054a36df4b9512386895a2037459a71149a",
+  "sightlines_m": {
+    "-0.53bow": 1.288,
+    "-0.53grade": 1.554,
+    "-0.53oblique": 1.225,
+    "-0.53side": 0.846,
+    "0.53bow": 1.288,
+    "0.53grade": 1.554,
+    "0.53oblique": 1.227,
+    "0.53side": 0.846
+  },
+  "wheel_cases": 76,
+  "actuator_eye_span_m": [
+    0.7691459654910338,
+    1.2619531195305276
+  ],
+  "joint_degrees": [
+    42.864887532787684,
+    124.39353618329326
+  ],
+  "contacts": [],
+  "module_count": 36,
+  "lods": 4
+}

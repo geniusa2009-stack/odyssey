@@ -19,6 +19,7 @@
 #include "OdysseyRover.h"
 #include "OdysseyNomad.h"
 #include "OdysseyMantis.h"
+#include "OdysseySpider.h"
 #include "OdysseyShapeKit.h"
 #include "OdysseyVehicleDefinition.h"
 
@@ -228,6 +229,8 @@ void AOdysseySurfaceComplex::Build()
 	W->SpawnActor<AOdysseyNomad>(G + FVector(3000, -5150, Ride(AOdysseyNomad::StaticClass())), FRotator::ZeroRotator, P);
 	P.Name = TEXT("ODYSSEY_Mantis_G1");
 	W->SpawnActor<AOdysseyMantis>(G + FVector(3000, -6650, Ride(AOdysseyMantis::StaticClass())), FRotator::ZeroRotator, P);
+	P.Name = TEXT("ODYSSEY_Spider_G1");
+	W->SpawnActor<AOdysseySpider>(G + FVector(4650, -3800, Ride(AOdysseySpider::StaticClass())), FRotator::ZeroRotator, P);
 	P.Name = TEXT("Rover_Pathfinder");
 	Rover = W->SpawnActor<AOdysseyRover>(G + FVector(3000, -3500, Ride(AOdysseyRover::StaticClass())), FRotator(0, 0, 0), P);
 	P.Name = TEXT("Aircraft_Skylark");

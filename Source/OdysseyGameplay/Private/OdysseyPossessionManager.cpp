@@ -2,6 +2,7 @@
 #include "OdysseyExplorer.h"
 #include "OdysseyNomad.h"
 #include "OdysseyMantis.h"
+#include "OdysseySpider.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -304,7 +305,7 @@ bool UOdysseyPossessionManager::ExitToCharacter(FText& OutReason, bool bForce)
 		if (!bRemote)
 		{
 			const auto* Ch = Cast<ACharacter>(H);
-			if (!bForce && (V->IsA<AOdysseyExplorer>() || V->IsA<AOdysseyNomad>() || V->IsA<AOdysseyMantis>()) && Ch && Ch->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")))
+			if (!bForce && (V->IsA<AOdysseyExplorer>() || V->IsA<AOdysseyNomad>() || V->IsA<AOdysseyMantis>() || V->IsA<AOdysseySpider>()) && Ch && Ch->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")))
 			{
 				LastSafeHome = At;
 				TransitShip = CastChecked<AOdysseyVehicleBase>(V);
@@ -359,7 +360,7 @@ void UOdysseyPossessionManager::Board(APawn* InVehicle)
 		Seat = bSeatedMesh ? VB->GetSeatedCharacterTransform() : VB->GetSeatTransform();
 		VB->SetOccupant(H);
 	}
-	if (bSeatedMesh && (InVehicle->IsA<AOdysseyExplorer>() || InVehicle->IsA<AOdysseyNomad>() || InVehicle->IsA<AOdysseyMantis>()))
+	if (bSeatedMesh && (InVehicle->IsA<AOdysseyExplorer>() || InVehicle->IsA<AOdysseyNomad>() || InVehicle->IsA<AOdysseyMantis>() || InVehicle->IsA<AOdysseySpider>()))
 	{
 		TransitShip = CastChecked<AOdysseyVehicleBase>(InVehicle);
 		TransitTime = 0.f;
@@ -404,7 +405,7 @@ void UOdysseyPossessionManager::AdvanceSeatTransition(float Dt)
 	Point = FMath::Lerp(Point,Forward,Blend(.36f,1.13f));
 	Point = FMath::Lerp(Point,Turn,Blend(1.08f,1.67f));
 	Point = FMath::Lerp(Point,FVector::ZeroVector,Blend(1.61f,2.13f));
-	if (Ship->IsA<AOdysseyMantis>())
+	if (Ship->IsA<AOdysseyMantis>() || Ship->IsA<AOdysseySpider>())
 	{
 		Point = FMath::Lerp(Start, FVector(14,-57,6), Blend(0,.81f));
 		Point = FMath::Lerp(Point, FVector(13,0,7), Blend(.69f,1.78f));
@@ -458,6 +459,8 @@ bool UOdysseyPossessionManager::IsSpotFree(const FVector& Loc, const AActor* Ign
 
 bool UOdysseyPossessionManager::FindExit(APawn* InVehicle, FTransform& Out) const
 {
+	if (const auto* Walker = Cast<AOdysseySpider>(InVehicle))
+		return Walker->FindCabinExit(Home.Get(), Out);
 	if (const auto* Scout = Cast<AOdysseyMantis>(InVehicle))
 		return Scout->FindCabinExit(Home.Get(), Out);
 	if (const auto* Nomad = Cast<AOdysseyNomad>(InVehicle))

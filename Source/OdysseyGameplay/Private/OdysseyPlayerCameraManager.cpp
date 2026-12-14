@@ -2,6 +2,7 @@
 #include "OdysseyExplorer.h"
 #include "OdysseyNomad.h"
 #include "OdysseyMantis.h"
+#include "OdysseySpider.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -108,7 +109,7 @@ void AOdysseyPlayerCameraManager::SelectFor(APawn* Target, const IOdysseyControl
 	ActiveIndex = 0;
 	const auto* Nomad = Cast<AOdysseyNomad>(Target);
 	if (const FName* Chosen = ChosenByContext.Find(C ? C->GetControlContext() : EOdysseyControlContext::None);
-		Chosen && !Cast<AOdysseyMantis>(Target) && !Cast<AOdysseyExplorer>(Target) && !(Nomad && Nomad->HasMissionStation()))
+		Chosen && !Cast<AOdysseySpider>(Target) && !Cast<AOdysseyMantis>(Target) && !Cast<AOdysseyExplorer>(Target) && !(Nomad && Nomad->HasMissionStation()))
 	{
 		for (int32 i = 0; i < L.Num(); ++i)
 		{
@@ -271,6 +272,13 @@ bool AOdysseyPlayerCameraManager::ComputeView(APawn* Target, const IOdysseyContr
 		switch (P.Kind)
 		{
 		case EOdysseyCameraKind::Cinematic:
+			if (Cast<AOdysseySpider>(Target))
+			{
+				CineAngle += (bReducedMotion ? 1.8f : 6.f) * Dt;
+				Rot = FRotator(-17.f - 5.f * FMath::Sin(FMath::DegreesToRadians(CineAngle * 2.f)), OrbitYaw + CineAngle + 115.f, 0.f);
+				Arm = P.ArmLength;
+				break;
+			}
 			if (const auto* Scout = Cast<AOdysseyMantis>(Target))
 			{
 				CineAngle += (bReducedMotion ? 1.6f : 5.f) * Dt;
@@ -301,6 +309,15 @@ bool AOdysseyPlayerCameraManager::ComputeView(APawn* Target, const IOdysseyContr
 			break;
 		case EOdysseyCameraKind::RocketExternal:
 		{
+			if (const auto* Walker = Cast<AOdysseySpider>(Target))
+			{
+				const auto& Limb = Walker->Limb(0);
+				Pivot = TT.TransformPosition(Limb.Hub + FVector(98,-178,57));
+				const FVector Aim = TT.TransformPosition(FMath::Lerp(Limb.Hub,Limb.Knee,.31));
+				Rot = ((Aim - Pivot).Rotation().Quaternion() * FRotator(LookPitch, LookYaw, 0).Quaternion()).Rotator();
+				bArm = false;
+				break;
+			}
 			// a mounted external camera: fixed on the body, looking at the vehicle (+ look offsets)
 			const FVector Up = Follow.GetUpVector();
 			const FQuat Base = FRotationMatrix::MakeFromXZ(TT.GetLocation() - Pivot, Up).ToQuat();
@@ -398,7 +415,7 @@ void AOdysseyPlayerCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float De
 	bDriving = true;
 	// The Earth Command station has a manual interior exposure. Keep the scout's
 	// daylight exposure confined to its own view. Mobile uses the surface volumes.
-	if (Cast<AOdysseyMantis>(CurrentTarget.Get()) && Pawn != CurrentTarget.Get())
+	if ((Cast<AOdysseyMantis>(CurrentTarget.Get()) || Cast<AOdysseySpider>(CurrentTarget.Get())) && Pawn != CurrentTarget.Get())
 	{
 		OutVT.POV.PostProcessSettings.bOverride_AutoExposureBias = false;
 		OutVT.POV.PostProcessBlendWeight = 0.f;
@@ -429,7 +446,7 @@ void AOdysseyPlayerCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float De
 		View.Rotation = FQuat::Slerp(BlendFrom.Rotation.Quaternion(), View.Rotation.Quaternion(), A).Rotator();
 		View.FOV = FMath::Lerp(BlendFrom.FOV, View.FOV, A);
 	}
-	if (Cast<AOdysseyMantis>(Pawn) && GetWorld()->GetFeatureLevel() > ERHIFeatureLevel::ES3_1 &&
+	if ((Cast<AOdysseyMantis>(Pawn) || Cast<AOdysseySpider>(Pawn)) && GetWorld()->GetFeatureLevel() > ERHIFeatureLevel::ES3_1 &&
 		GetWorld()->GetMapName().Contains(TEXT("EarthCommand")))
 	{
 		View.PostProcessSettings.bOverride_AutoExposureBias = true;

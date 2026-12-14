@@ -13,6 +13,7 @@
 #include "OdysseyVehicleBase.h"
 #include "OdysseyNomad.h"
 #include "OdysseyMantis.h"
+#include "OdysseySpider.h"
 
 #define LOCTEXT_NAMESPACE "OdysseyInputRouter"
 
@@ -632,7 +633,15 @@ void UOdysseyInputRouter::BuildTouchLayout()
 		Bs.Add(Btn(TEXT("lights"), TEXT("LIGHTS"), BR, FVector2f(-0.28f, -0.24f), 0.05f));
 		Bs.Add(Btn(TEXT("park"), TEXT("PARK"), BR, FVector2f(-0.43f, -0.08f), 0.05f));
 		Bs.Add(Btn(TEXT("rev"), TEXT("REV"), BR, FVector2f(-0.43f, -0.24f), 0.05f));
-		if (PC() && Cast<AOdysseyMantis>(PC()->GetPawn()))
+		if (PC() && Cast<AOdysseySpider>(PC()->GetPawn()))
+		{
+			Bs.Add(Btn(TEXT("use"), TEXT("USE"), TR, FVector2f(-0.37f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("systems"), TEXT("HEIGHT"), TR, FVector2f(-0.48f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("stab"), TEXT("LEVEL"), TR, FVector2f(-0.59f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("mode"), TEXT("MODE"), TR, FVector2f(-0.70f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("auto"), TEXT("STEER"), TR, FVector2f(-0.81f, 0.07f), 0.045f));
+		}
+		else if (PC() && Cast<AOdysseyMantis>(PC()->GetPawn()))
 		{
 			Bs.Add(Btn(TEXT("use"), TEXT("USE"), TR, FVector2f(-0.37f, 0.07f), 0.045f));
 			Bs.Add(Btn(TEXT("systems"), TEXT("LAND"), TR, FVector2f(-0.48f, 0.07f), 0.045f));
@@ -780,6 +789,10 @@ FString UOdysseyInputRouter::GetControlHint() const
 	case Ctx::Character:
 		return FString::Printf(TEXT("WASD move · Shift run · %s interact · %s enter vehicle · %s camera"), *KeyName(C, A::Interact), *KeyName(C, A::EnterExit), *KeyName(C, A::CycleCamera));
 	case Ctx::Rover:
+		if (PC() && Cast<AOdysseySpider>(PC()->GetPawn()))
+			return FString::Printf(TEXT("WASD drive · Space brake · %s power · %s mode · %s steer · %s height · %s level · %s camera · %s park · %s hatch · %s exit"),
+				*KeyName(C,A::EngineToggle), *KeyName(C,A::ModeCycle), *KeyName(C,A::AutopilotToggle), *KeyName(C,A::SystemsToggle),
+				*KeyName(C,A::StabilizeToggle), *KeyName(C,A::CycleCamera), *KeyName(C,A::ParkingBrakeToggle), *KeyName(C,A::Interact), *KeyName(C,A::EnterExit));
 		return FString::Printf(TEXT("W/S drive · A/D steer · Space brake · %s power · %s lights · %s camera · %s exit"), *KeyName(C, A::EngineToggle), *KeyName(C, A::LightsToggle), *KeyName(C, A::CycleCamera), *KeyName(C, A::EnterExit));
 	case Ctx::Aircraft:
 		return FString::Printf(TEXT("W/S pitch · A/D roll · Q/E yaw · Shift/Ctrl throttle · %s engine · %s gear · %s/%s flaps · %s autopilot · %s camera · %s exit"),

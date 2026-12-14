@@ -188,7 +188,7 @@ protected:
 	void UpdatePower(float H);
 	void ResolveGround(float H);
 	void MoveWithSweep(const FVector& Delta);
-	bool SampleGround(FHitResult& Out, double& OutGapCm) const;
+	virtual bool SampleGround(FHitResult& Out, double& OutGapCm) const;
 	void AlignToGround(float H, const FVector& Normal, float Rate);
 	void SetPower(EOdysseyPowerState NewPower);
 	void SetContact(EOdysseyContactState NewContact);

@@ -3,10 +3,9 @@
 namespace
 {
 	using C = EOdysseyControlContext;
-	using A = EOdysseyControlAction;
 	using X = EOdysseyVehicleAxis;
 
-	void Act(TArray<FOdysseyActionKey>& Out, C Ctx, A Action, const FKey& Key)
+	void Act(TArray<FOdysseyActionKey>& Out, C Ctx, EOdysseyControlAction Action, const FKey& Key)
 	{
 		FOdysseyActionKey B;
 		B.Context = Ctx;
@@ -28,6 +27,7 @@ namespace
 
 void UOdysseyInputBindings::DefaultBindings(TArray<FOdysseyActionKey>& Acts, TArray<FOdysseyAxisKey>& Axes)
 {
+	using A = EOdysseyControlAction;
 	Acts.Reset();
 	Axes.Reset();
 
