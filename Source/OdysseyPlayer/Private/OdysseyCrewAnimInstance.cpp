@@ -9,6 +9,7 @@
 #include "OdysseyAvatarComponent.h"
 #include "OdysseyExplorer.h"
 #include "OdysseyNomad.h"
+#include "OdysseyMantis.h"
 #include "OdysseyPlayerCharacter.h"
 #include "OdysseyPlayerCameraManager.h"
 #include "OdysseyVehicleBase.h"
@@ -139,6 +140,7 @@ struct FCrewProxy final : FAnimInstanceProxy
 		const auto* Vehicle = bAisle ? nullptr : Cast<AOdysseyVehicleBase>(Hero->GetAttachParentActor());
 		const auto* Explorer = Cast<AOdysseyExplorer>(Vehicle);
 		const auto* Nomad = Cast<AOdysseyNomad>(Vehicle);
+		const auto* Scout = Cast<AOdysseyMantis>(Vehicle);
 		const auto* Controller = Vehicle ? Vehicle->GetController() : Hero->GetController();
 		const FTransform World = Hero->GetActorTransform();
 		MeshToBody = Hero->GetMesh()->GetRelativeRotation().Quaternion();
@@ -185,6 +187,7 @@ struct FCrewProxy final : FAnimInstanceProxy
 			if (Vehicle)
 			{
 				Hands[I] = Explorer ? World.InverseTransformPosition(Explorer->PilotGripWorld(I==1)) + FVector(0,0,90) :
+					Scout ? World.InverseTransformPosition(Scout->PilotGripWorld(I==1)) + FVector(0,0,90) :
 					Nomad ? World.InverseTransformPosition(Nomad->PilotGripWorld(I==1)) + FVector(0,0,90) :
 					FVector(43,Side*23,93);
 				continue;

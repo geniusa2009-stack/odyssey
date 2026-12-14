@@ -1,0 +1,18 @@
+{
+  "sha256": "8f10cc52c5a1b5c6db044d8e5cf0491b46c1372f36ea9e9e2f89a0c29de29b61",
+  "sightlines_m": {
+    "forward": 0.9967,
+    "terrain": 1.6755,
+    "side_l": 0.6964,
+    "side_r": 0.6964,
+    "quarter_l": 0.9925,
+    "quarter_r": 0.993
+  },
+  "steer_deg": 27,
+  "wheel_cases": 80,
+  "rotor_slide_cases": 24,
+  "module_count": 35,
+  "lods": 4,
+  "contacts": [],
+  "open_track_m": 5.204
+}

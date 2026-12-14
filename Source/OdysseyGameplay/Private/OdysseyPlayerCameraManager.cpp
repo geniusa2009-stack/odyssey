@@ -1,6 +1,7 @@
 #include "OdysseyPlayerCameraManager.h"
 #include "OdysseyExplorer.h"
 #include "OdysseyNomad.h"
+#include "OdysseyMantis.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -107,7 +108,7 @@ void AOdysseyPlayerCameraManager::SelectFor(APawn* Target, const IOdysseyControl
 	ActiveIndex = 0;
 	const auto* Nomad = Cast<AOdysseyNomad>(Target);
 	if (const FName* Chosen = ChosenByContext.Find(C ? C->GetControlContext() : EOdysseyControlContext::None);
-		Chosen && !Cast<AOdysseyExplorer>(Target) && !(Nomad && Nomad->HasMissionStation()))
+		Chosen && !Cast<AOdysseyMantis>(Target) && !Cast<AOdysseyExplorer>(Target) && !(Nomad && Nomad->HasMissionStation()))
 	{
 		for (int32 i = 0; i < L.Num(); ++i)
 		{
@@ -270,6 +271,13 @@ bool AOdysseyPlayerCameraManager::ComputeView(APawn* Target, const IOdysseyContr
 		switch (P.Kind)
 		{
 		case EOdysseyCameraKind::Cinematic:
+			if (const auto* Scout = Cast<AOdysseyMantis>(Target))
+			{
+				CineAngle += (bReducedMotion ? 1.6f : 5.f) * Dt;
+				Rot = FRotator(-14.f - 11.f * Scout->Extension(), OrbitYaw + CineAngle + 142.f, 0.f);
+				Arm = P.ArmLength;
+				break;
+			}
 			if (const auto* Rover = Cast<AOdysseyNomad>(Target); Rover && Rover->IsFlagship())
 			{
 				CineAngle += (bReducedMotion ? 2.f : 4.5f) * Dt;
@@ -388,6 +396,13 @@ void AOdysseyPlayerCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float De
 		return;
 	}
 	bDriving = true;
+	// The Earth Command station has a manual interior exposure. Keep the scout's
+	// daylight exposure confined to its own view. Mobile uses the surface volumes.
+	if (Cast<AOdysseyMantis>(CurrentTarget.Get()) && Pawn != CurrentTarget.Get())
+	{
+		OutVT.POV.PostProcessSettings.bOverride_AutoExposureBias = false;
+		OutVT.POV.PostProcessBlendWeight = 0.f;
+	}
 	if (Pawn != CurrentTarget.Get())
 	{
 		SelectFor(Pawn, C);
@@ -413,6 +428,13 @@ void AOdysseyPlayerCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float De
 		View.Location = FMath::Lerp(BlendFrom.Location, View.Location, A);
 		View.Rotation = FQuat::Slerp(BlendFrom.Rotation.Quaternion(), View.Rotation.Quaternion(), A).Rotator();
 		View.FOV = FMath::Lerp(BlendFrom.FOV, View.FOV, A);
+	}
+	if (Cast<AOdysseyMantis>(Pawn) && GetWorld()->GetFeatureLevel() > ERHIFeatureLevel::ES3_1 &&
+		GetWorld()->GetMapName().Contains(TEXT("EarthCommand")))
+	{
+		View.PostProcessSettings.bOverride_AutoExposureBias = true;
+		View.PostProcessSettings.AutoExposureBias = 0.f;
+		View.PostProcessBlendWeight = 1.f;
 	}
 	OutVT.POV = View;
 	LastView = View;

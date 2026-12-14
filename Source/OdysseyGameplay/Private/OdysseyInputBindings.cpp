@@ -58,6 +58,8 @@ void UOdysseyInputBindings::DefaultBindings(TArray<FOdysseyActionKey>& Acts, TAr
 	Ax(Axes, C::Rover, X::Steer, EKeys::D, 1.f);
 	Ax(Axes, C::Rover, X::Steer, EKeys::A, -1.f);
 	Ax(Axes, C::Rover, X::Brake, EKeys::SpaceBar, 1.f);
+	Ax(Axes, C::Rover, X::Lift, EKeys::LeftShift, 1.f);
+	Ax(Axes, C::Rover, X::Lift, EKeys::LeftControl, -1.f);
 	Ax(Axes, C::Rover, X::Forward, EKeys::Gamepad_RightTriggerAxis, 1.f);
 	Ax(Axes, C::Rover, X::Brake, EKeys::Gamepad_LeftTriggerAxis, 1.f);
 	Act(Acts, C::Rover, A::EngineToggle, EKeys::I);

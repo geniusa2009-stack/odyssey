@@ -1,6 +1,7 @@
 #include "OdysseyPossessionManager.h"
 #include "OdysseyExplorer.h"
 #include "OdysseyNomad.h"
+#include "OdysseyMantis.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -303,7 +304,7 @@ bool UOdysseyPossessionManager::ExitToCharacter(FText& OutReason, bool bForce)
 		if (!bRemote)
 		{
 			const auto* Ch = Cast<ACharacter>(H);
-			if (!bForce && (V->IsA<AOdysseyExplorer>() || V->IsA<AOdysseyNomad>()) && Ch && Ch->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")))
+			if (!bForce && (V->IsA<AOdysseyExplorer>() || V->IsA<AOdysseyNomad>() || V->IsA<AOdysseyMantis>()) && Ch && Ch->GetMesh()->ComponentHasTag(TEXT("Odyssey.Seated")))
 			{
 				LastSafeHome = At;
 				TransitShip = CastChecked<AOdysseyVehicleBase>(V);
@@ -358,7 +359,7 @@ void UOdysseyPossessionManager::Board(APawn* InVehicle)
 		Seat = bSeatedMesh ? VB->GetSeatedCharacterTransform() : VB->GetSeatTransform();
 		VB->SetOccupant(H);
 	}
-	if (bSeatedMesh && (InVehicle->IsA<AOdysseyExplorer>() || InVehicle->IsA<AOdysseyNomad>()))
+	if (bSeatedMesh && (InVehicle->IsA<AOdysseyExplorer>() || InVehicle->IsA<AOdysseyNomad>() || InVehicle->IsA<AOdysseyMantis>()))
 	{
 		TransitShip = CastChecked<AOdysseyVehicleBase>(InVehicle);
 		TransitTime = 0.f;
@@ -403,6 +404,12 @@ void UOdysseyPossessionManager::AdvanceSeatTransition(float Dt)
 	Point = FMath::Lerp(Point,Forward,Blend(.36f,1.13f));
 	Point = FMath::Lerp(Point,Turn,Blend(1.08f,1.67f));
 	Point = FMath::Lerp(Point,FVector::ZeroVector,Blend(1.61f,2.13f));
+	if (Ship->IsA<AOdysseyMantis>())
+	{
+		Point = FMath::Lerp(Start, FVector(14,-57,6), Blend(0,.81f));
+		Point = FMath::Lerp(Point, FVector(13,0,7), Blend(.69f,1.78f));
+		Point = FMath::Lerp(Point, FVector::ZeroVector, Blend(1.7f,2.13f));
+	}
 	FQuat Facing = FQuat::Slerp(LastSafeHome.GetRotation(),Seat.GetRotation(),Blend(0,.5f));
 	Facing *= FRotator(0,-38.f*Side*(Blend(.9f,1.25f)-Blend(1.32f,1.62f)),0).Quaternion();
 	H->SetActorLocationAndRotation(Seat.TransformPosition(Point),Facing,false,nullptr,ETeleportType::TeleportPhysics);
@@ -451,6 +458,8 @@ bool UOdysseyPossessionManager::IsSpotFree(const FVector& Loc, const AActor* Ign
 
 bool UOdysseyPossessionManager::FindExit(APawn* InVehicle, FTransform& Out) const
 {
+	if (const auto* Scout = Cast<AOdysseyMantis>(InVehicle))
+		return Scout->FindCabinExit(Home.Get(), Out);
 	if (const auto* Nomad = Cast<AOdysseyNomad>(InVehicle))
 		return Nomad->FindCabinExit(Home.Get(), Out);
 	if (const AOdysseyExplorer* Explorer = Cast<AOdysseyExplorer>(InVehicle))

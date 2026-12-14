@@ -12,6 +12,7 @@
 #include "OdysseyTouchControls.h"
 #include "OdysseyVehicleBase.h"
 #include "OdysseyNomad.h"
+#include "OdysseyMantis.h"
 
 #define LOCTEXT_NAMESPACE "OdysseyInputRouter"
 
@@ -373,6 +374,7 @@ void UOdysseyInputRouter::BuildFrame(const FOdysseyRawInput& Raw, float Dt, FOdy
 		F.SetAxis(X::Forward, Clamp1(Ax(X::Forward) + Raw.Move.Y));
 		F.SetAxis(X::Steer, Clamp1((Ax(X::Steer) + Raw.Move.X) * VS + (Raw.bTiltValid ? Raw.Tilt.X : 0.f)));
 		F.SetAxis(X::Brake, FMath::Clamp(Ax(X::Brake), 0.f, 1.f));
+		F.SetAxis(X::Lift, Clamp1(Ax(X::Lift)));
 		CamLook = (Pointer + Sensor + PadLook) * CamSens;
 		break;
 	case Ctx::Aircraft:
@@ -630,7 +632,16 @@ void UOdysseyInputRouter::BuildTouchLayout()
 		Bs.Add(Btn(TEXT("lights"), TEXT("LIGHTS"), BR, FVector2f(-0.28f, -0.24f), 0.05f));
 		Bs.Add(Btn(TEXT("park"), TEXT("PARK"), BR, FVector2f(-0.43f, -0.08f), 0.05f));
 		Bs.Add(Btn(TEXT("rev"), TEXT("REV"), BR, FVector2f(-0.43f, -0.24f), 0.05f));
-		if (PC() && Cast<AOdysseyNomad>(PC()->GetPawn()))
+		if (PC() && Cast<AOdysseyMantis>(PC()->GetPawn()))
+		{
+			Bs.Add(Btn(TEXT("use"), TEXT("USE"), TR, FVector2f(-0.37f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("systems"), TEXT("LAND"), TR, FVector2f(-0.48f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("stab"), TEXT("CRAB"), TR, FVector2f(-0.59f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("mode"), TEXT("MODE"), TR, FVector2f(-0.70f, 0.07f), 0.045f));
+			Bs.Add(Btn(TEXT("lift_up"), TEXT("UP"), BR, FVector2f(-0.28f, -0.40f), 0.05f, false, true));
+			Bs.Add(Btn(TEXT("lift_down"), TEXT("DOWN"), BR, FVector2f(-0.43f, -0.40f), 0.05f, false, true));
+		}
+		else if (PC() && Cast<AOdysseyNomad>(PC()->GetPawn()))
 		{
 			Bs.Add(Btn(TEXT("use"), TEXT("CABIN"), TR, FVector2f(-0.37f, 0.07f), 0.045f));
 			Bs.Add(Btn(TEXT("systems"), TEXT("SOS"), TR, FVector2f(-0.48f, 0.07f), 0.045f));
