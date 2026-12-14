@@ -18,7 +18,11 @@ public:
     static int32 GenerationFor(const UWorld* World);
     bool IsSecondGeneration() const { return bSecond && !bAdvanced; }
     bool HasMissionStation() const { return bSecond; }
-    bool IsThirdGeneration() const { return bAdvanced; }
+    bool IsThirdGeneration() const { return bAdvanced && !bFlagship; }
+    bool IsFlagship() const { return bFlagship; }
+    bool HasExpeditionAssist() const { return bExpedition; }
+    float ExpeditionLimitMs() const { return SpeedLimitMs; }
+    float LevelTrimDeg() const { return LevelTrim; }
     bool IsCrabbing() const {return bCrab;}
     bool HasFourWheelSteering() const {return !bFrontOnly && !bCrab;}
     bool IsCrawling() const {return bCrawl;}
@@ -53,6 +57,7 @@ public:
 protected:
     virtual void BuildPlaceholder() override {}
     virtual void ComputeForces(float H,const FOdysseyVehicleControls& C,FOdysseyVehicleForces& Out) override;
+    virtual void PostIntegrate(float H) override;
     virtual void UpdateVisuals(float Dt) override;
     virtual void AddHUDLines(FOdysseyHUDData& Out) const override;
 private:
@@ -73,6 +78,10 @@ private:
     bool bHatch=false,bBay=false,bCabin=true,bHazards=false,bCrab=false,bCrawl=false;
     int32 Fault=INDEX_NONE;
     bool bSecond=false,bPassenger=false;
+    bool bFlagship=false,bExpedition=false,bAutoLift=false;
+    bool bHasSurveyPoint=false,bHomeRoute=false;
+    FVector SurveyPoint=FVector::ZeroVector;
+    float SpeedLimitMs=0,LevelTrim=0;
     bool bAdvanced=false,bFrontOnly=false,bServiceStop=false;
     bool bMonitorLink=false,bInspectPayload=false;
     bool UseAdvancedKey(const FVector& Hit);

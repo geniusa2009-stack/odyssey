@@ -270,6 +270,14 @@ bool AOdysseyPlayerCameraManager::ComputeView(APawn* Target, const IOdysseyContr
 		switch (P.Kind)
 		{
 		case EOdysseyCameraKind::Cinematic:
+			if (const auto* Rover = Cast<AOdysseyNomad>(Target); Rover && Rover->IsFlagship())
+			{
+				CineAngle += (bReducedMotion ? 2.f : 4.5f) * Dt;
+				const float Sweep = FMath::Sin(FMath::DegreesToRadians(CineAngle * 2.f));
+				Rot = FRotator(-8.f - 3.f * Sweep, OrbitYaw + CineAngle + 142.f, 0.f);
+				Arm = P.ArmLength + 34.f * Sweep;
+				break;
+			}
 			CineAngle += (bReducedMotion ? 3.f : 7.f) * Dt;
 			Rot = FRotator(-10.f, OrbitYaw + CineAngle, 0.f);
 			Arm = Radius * 3.2f;

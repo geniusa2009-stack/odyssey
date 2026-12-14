@@ -27,7 +27,7 @@ namespace NomadTest
 {
 using Act=EOdysseyControlAction;
 using Axis=EOdysseyVehicleAxis;
-enum class E {Approach,Open,Clear,Select,Stair,Inside,Seat,Mission,Sit,Inspect,Cameras,Power,ModeCheck,CrabCheck,Settle,Drive,Brake,Reverse,Stop,Leave,Stand,Reopen,Return,Outside,Done,RoundRear,AtBay,Extend,Deploy,Recover,Retract,Stowed};
+enum class E {Approach,Open,Clear,Select,Stair,Inside,Seat,Mission,Sit,Inspect,Cameras,Power,ModeCheck,CrabCheck,Settle,Assist,Drive,Brake,Reverse,Stop,Leave,Stand,Reopen,Return,Outside,Done,RoundRear,AtBay,Extend,Deploy,Recover,Retract,Stowed};
 
 struct FTrip
 {
@@ -40,6 +40,8 @@ struct FTrip
     int32 Number=1;
     int32 Changes=0,FitIndex=0;
     bool bSecond=false,bRiding=false,bAdvanced=false,bModesChecked=false;
+    bool bFlagship=false;
+    double MinLimit=100.,TrimPeak=0.,AutoLiftPeak=0.;
     double PeakLift=0.,CrabYaw=0.;
     FTransform CrabOrigin;
     double WheelSteer(int32 I) const
@@ -175,12 +177,13 @@ struct FTrip
                 for (TActorIterator<AOdysseyNomad> It(W);It;++It) N=*It;
             }
             if (!N.IsValid()) return false;
-            if (N->IsThirdGeneration()!=bAdvanced || N->HasMissionStation()!=bSecond ||
-                N->PieceCount()!=(bAdvanced?32:bSecond?36:44)) return Fail(TEXT("Missing modules or incorrect generation"));
+            if (N->IsFlagship()!=bFlagship || N->IsThirdGeneration()!=(bAdvanced && !bFlagship) || N->HasMissionStation()!=bSecond ||
+                N->PieceCount()!=(bFlagship?30:bAdvanced?32:bSecond?36:44)) return Fail(TEXT("Missing modules or incorrect generation"));
             if (bSecond)
             {
                 if (!N->WheelsSupported()) return Fail(TEXT("Initial wheel contact"));
-                Test->AddInfo(bAdvanced ? TEXT("NM_SPAWN G3 32 modules, 4 of 4 wheels supported") :
+                Test->AddInfo(bFlagship ? TEXT("NM_SPAWN G4 30 modules, 4 of 4 wheels supported") :
+                    bAdvanced ? TEXT("NM_SPAWN G3 32 modules, 4 of 4 wheels supported") :
                     TEXT("NM_SPAWN G2 36 modules, 4 of 4 wheels supported"));
                 if (bAdvanced)
                 {
@@ -422,17 +425,50 @@ struct FTrip
             if (N->IsCrabbing() || !N->HasFourWheelSteering() || N->IsCrawling() || N->ActiveRideHeight()>79.1)
                 return Fail(TEXT("Road mode restore"));
             Input.Reset();
+            if (bFlagship)
+            {
+                if (N->HasExpeditionAssist()) return Fail(TEXT("Assist must be optional"));
+                AimAtKey(178.65,-27.3,102.3);
+                return Next(E::Assist);
+            }
             Cam()->SetProfile(TEXT("orbit"));
             Cam()->Recenter();
             Cam()->AddLookInput(FVector2D(133,2));
             bModesChecked=true;
             return Next(E::Power);
+        case E::Assist:
+        {
+            if (T<.3) return false;
+            if (!bIssued)
+            {
+                if (!Router->DispatchAction(Act::Interact) || !N->HasExpeditionAssist()) return Fail(TEXT("Physical assist key"));
+                bIssued=true;
+            }
+            if (T<.55) return false;
+            FOdysseyHUDData Data;
+            N->GetHUDData(Data);
+            if (Data.Lines.Num()!=4 || !Data.Lines[0].Contains(TEXT("HDG")) || !Data.Lines[1].Contains(TEXT("AID")) ||
+                !Data.Lines[2].Contains(TEXT("GROUND")) || !Data.Lines[3].Contains(TEXT("HOME")) || N->ExpeditionLimitMs()<6.)
+                return Fail(TEXT("Assist governor or drive HUD"));
+            Cam()->SetProfile(TEXT("orbit"));
+            Cam()->Recenter();
+            Cam()->AddLookInput(FVector2D(133,2));
+            bModesChecked=true;
+            return Next(E::Power);
+        }
         case E::Drive:
         {
             const double Dist=N->GetDistanceTravelledM()-Start;
             Input.Axes[int32(Axis::Forward)]=Dist<24?.61f:.86f;
             Input.Axes[int32(Axis::Steer)]=Dist>26 && Dist<34?.35f:0;
             Peak=FMath::Max(Peak,N->GetSpeedMs());
+            if (bFlagship)
+            {
+                if (!N->HasExpeditionAssist() || N->ExpeditionLimitMs()<=0) return Fail(TEXT("Assist disengaged"));
+                MinLimit=FMath::Min(MinLimit,double(N->ExpeditionLimitMs()));
+                TrimPeak=FMath::Max(TrimPeak,double(N->LevelTrimDeg()));
+                AutoLiftPeak=FMath::Max(AutoLiftPeak,double(N->ActiveRideHeight()-79.f));
+            }
             Pitch=FMath::Max(Pitch,FMath::Abs(N->GetActorRotation().Pitch));
             for(int32 I=0;I<4;++I) Stroke=FMath::Max(Stroke,double(FMath::Abs(N->WheelOffset(I))));
             if (Dist>16.35 && Dist<17.65) RockStroke=FMath::Max(RockStroke,double(N->WheelOffset(0)));
@@ -450,6 +486,13 @@ struct FTrip
             Test->AddInfo(FString::Printf(TEXT("NM_CONTACT rock_left %.2f cm lip_right %.2f cm"),RockStroke,LipStroke));
             if (bSecond && (RockStroke<4 || LipStroke<2)) return Fail(TEXT("insufficient independent wheel response"));
             if (Peak<5 || Yaw<3 || Pitch<.75 || Stroke<5) return Fail(TEXT("terrain or steering response"));
+            if (bFlagship)
+            {
+                Test->AddInfo(FString::Printf(TEXT("NM_ASSIST floor %.2f m/s peak %.2f m/s lift %.2f cm trim %.3f deg"),
+                    MinLimit,Peak,AutoLiftPeak,TrimPeak));
+                if (MinLimit>5. || Peak>6.85 || AutoLiftPeak<1. || TrimPeak<.12 || TrimPeak>.43 || Pitch<2.)
+                    return Fail(TEXT("Terrain governor, ride height or grade trim"));
+            }
             return Next(E::Brake);
         }
         case E::Brake:
@@ -553,6 +596,18 @@ bool FOdysseyNomadThird::RunTest(const FString&)
     Trip->Test=this;
     Trip->bSecond=true;
     Trip->bAdvanced=true;
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Trip](){return Trip->Tick();}));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyNomadFlagship,"Odyssey.Nomad.G4",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
+bool FOdysseyNomadFlagship::RunTest(const FString&)
+{
+    auto Trip=MakeShared<NomadTest::FTrip>();
+    Trip->Test=this;
+    Trip->bSecond=true;
+    Trip->bAdvanced=true;
+    Trip->bFlagship=true;
     ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Trip](){return Trip->Tick();}));
     return true;
 }

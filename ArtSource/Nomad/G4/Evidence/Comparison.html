@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ODYSSEY · NOMAD · G1 / G2 / G3 / G4</title>
+<style>
+:root{color-scheme:dark;--a:#96e0ee;--l:#283844}
+*{box-sizing:border-box}
+body{margin:0;background:#0c141b;color:#edf4f8;font:15px/1.5 system-ui,sans-serif}
+main{width:94%;max-width:2060px;margin:5vh auto}
+header,nav,.top,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+small,.id,button,.top,footer{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+small,.hot .id,.hot dd{color:var(--a)}
+h1{font-size:clamp(31px,3.65vw,58px);line-height:1.12;letter-spacing:-.04em;margin:10px 0;font-weight:520}
+h1 span{font-weight:320;color:#9aafbb}
+nav{gap:5px}
+button{border:1px solid #495d6b;background:transparent;color:#c9d9e3;cursor:pointer;padding:10px 15px;border-radius:4px}
+button[aria-pressed=true]{color:#102434;background:var(--a);border-color:var(--a)}
+button:hover{border-color:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid #ff9352}
+.top,footer{color:#8ba2b1;border-top:1px solid var(--l);padding-top:15px;margin-top:24px}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(9px,1.32vw,28px);margin:20px 0}
+article{min-width:0}
+h2{display:flex;align-items:baseline;gap:11px;font-weight:550;font-size:clamp(15px,1.45vw,22px);margin:0 0 12px}
+.id{font-size:1.11em;color:#abc0ce}
+img{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:5px}
+a{display:block}
+p{color:#afc1cd;margin:15px 0;min-height:4.6em}
+dl{margin:0}
+dl div{display:flex;align-items:baseline;justify-content:space-between;border-top:1px solid var(--l);padding:8px 0}
+dt{color:#a8bac5}
+dd{font-weight:500;font-size:20px;font-variant-numeric:tabular-nums;margin:0}
+footer{line-height:1.6;font-weight:450}
+@media(max-width:1140px){section{grid-template-columns:1fr 1fr}p{min-height:3.2em}}
+footer a{color:var(--a);text-decoration:none}
+footer a:hover{text-decoration:underline}
+details{margin:16px 0}
+summary{cursor:pointer;color:var(--a);padding:10px 0}
+.compare{margin:8px auto;max-width:1050px;position:relative;overflow:hidden;border-radius:5px;background:#121d27;--split:50%}
+.compare img+img,.compare input,.compare i{position:absolute;inset:0}
+.compare img+img{clip-path:inset(0 0 0 var(--split))}
+.compare input{opacity:0;margin:0;width:100%;height:100%;cursor:ew-resize}
+.compare i{left:var(--split);width:2px;background:white;box-shadow:0 0 6px #000;pointer-events:none}
+.compare i:after{content:"↔";position:absolute;top:48%;left:-18px;background:white;color:#142734;width:38px;text-align:center;border-radius:50%;font:24px/38px system-ui}
+.compare:focus-within{outline:2px solid var(--a)}
+.compare span{position:absolute;top:10px;padding:6px 12px;background:#08131bcc;border-radius:4px;pointer-events:none}
+.compare span:first-of-type{left:12px}
+.compare span:last-of-type{right:12px;color:var(--a)}
+@media(max-width:660px){main{width:91%;margin-top:20px}section{grid-template-columns:1fr;gap:25px}nav{justify-content:start}nav button{font-size:11px;padding:7px 10px}.top{font-size:11px}dl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}dl div{display:block}dt{font-size:12px}p{min-height:0}}
+</style></head>
+<body><main>
+<header><div><small>Odyssey &nbsp; / &nbsp; Surface mobility</small><h1>NOMAD <span>Generations</span></h1></div>
+<nav aria-label="Matched camera"><button aria-pressed="true">Front</button><button aria-pressed="false">Rear</button><button aria-pressed="false">Cockpit</button><button aria-pressed="false">Interior</button></nav></header>
+<div class="top"><span>Matched cameras &nbsp; / &nbsp; Blender Cycles</span><span id="lens">53 mm</span></div>
+<section aria-live="polite"></section>
+<details><summary>Compare G3 and G4 at full size</summary>
+<div class="compare"><img id="before" alt="G3"><img id="after" alt="G4"><i aria-hidden="true"></i>
+<span>G3</span><span>G4</span><input type="range" min="0" max="100" value="50" aria-label="Slide to reveal G3"></div></details>
+<footer><span>Unreal assembly &nbsp; · &nbsp; Mobile uses LOD2</span><span>G4 saves 2,831 mobile triangles and 21 hero sections over G3</span>
+<a href="Side.png">G4 side profile ↗</a><a href="Night.png">G4 night lighting ↗</a></footer>
+</main><script>
+const rows=[
+ ['../../Evidence/','Prototype','26,572',44,204,['Separate roof aerials and individual steel wheel guards.','Two sample lockers sit below the original survey pallet.','Separate navigation and systems displays with a post in the forward view.','Two Explorer seats and a starboard laboratory share the pressure cabin.']],
+ ['../../G2/Evidence/','Production','24,813',36,151,['A lower roof array and a continuous windshield surround.','Captive rail locks flank the removable science module.','A profile strip and a guarded switch bank sit under the instrument brow.','The occupied mission station has its own hand grips and seat entry.']],
+ ['../../G3/Evidence/','Expedition','24,311',32,127,['A shorter bow, integrated optical rail and sealed hubs with paired flex webs.','Edge lighting, alignment guides and visible locks define the service bay.','Canted instruments bring the steering, manual override and stop controls into the driver’s field of view.','The mission console combines bay controls, docking checks and task lighting.']],
+ ['./','Flagship','21,480',30,106,['A raked windscreen meets the folded wheel guards below the raised communications roof.','The lighted shoulder braces protect the cassette rails and survey dock.','Three tilted instruments share one beam. The upper keys select assist, return and waypoint guidance.','Two overhead rails carry work lights and stowage above the clear boarding aisle.']]
+]
+const split=document.querySelector('.compare')
+const slider=split.querySelector('input')
+slider.oninput=()=>split.style.setProperty('--split',slider.value+'%')
+const nav=[...document.querySelectorAll('nav button')]
+const make=(name,label='')=>{const e=document.createElement(name);e.textContent=label;return e}
+function show(view){
+ nav.forEach((b,i)=>b.setAttribute('aria-pressed',i===view))
+ document.getElementById('lens').textContent=[53,53,15.65,18][view]+' mm'
+ const root=document.querySelector('section')
+ root.replaceChildren()
+ rows.forEach(([dir,name,tris,mobile,hero,notes],i)=>{
+   let article=make('article'),heading=make('h2'),id=make('span','G'+(i+1)),link=make('a'),image=make('img'),spec=make('dl')
+   id.className='id';heading.append(id,name)
+   if(i===3) article.className='hot'
+   image.alt='NOMAD '+id.textContent+' '+nav[view].textContent
+   link.href=image.src=dir+nav[view].textContent+'.png'
+   if(i>1){
+     const full=document.getElementById(i===2?'before':'after')
+     full.src=image.src
+     full.alt=image.alt
+   }
+   link.append(image)
+   for(const [a,b] of [['Mobile triangles',tris],['Mobile sections',mobile],['LOD0 sections',hero]]){
+     const line=make('div');line.append(make('dt',a),make('dd',b));spec.append(line)
+   }
+   article.append(heading,link,make('p',notes[view]),spec)
+   root.append(article)
+ })
+}
+nav.forEach((b,i)=>b.onclick=()=>show(i))
+show(0)
+</script></body></html>

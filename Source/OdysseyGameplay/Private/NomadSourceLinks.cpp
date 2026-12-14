@@ -10,7 +10,7 @@ namespace
 {
 void LinkNomadSources(const TArray<FString>& Args)
 {
-    if (Args.Num()!=2 || (Args[0]!=TEXT("G1") && Args[0]!=TEXT("G2") && Args[0]!=TEXT("G3")) ||
+    if (Args.Num()!=2 || (Args[0]!=TEXT("G1") && Args[0]!=TEXT("G2") && Args[0]!=TEXT("G3") && Args[0]!=TEXT("G4")) ||
         !Args[1].StartsWith(TEXT("SM_NM")) || !FChar::IsAlpha(Args[1][0])) return;
     for (TCHAR C:Args[1]) if (!FChar::IsAlnum(C) && C!='_') return;
     const FString Folder=Args[0]==TEXT("G1") ? FString() : Args[0]+TEXT("/");
