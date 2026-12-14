@@ -223,7 +223,7 @@ void AOdysseySurfaceComplex::Build()
 
 	// --- vehicles (spawned on the ground at ride height; physics settles them) ---------------------
 	auto Ride = [](const UClass* C) { return C->GetDefaultObject<AOdysseyVehicleBase>()->Definition->RideHeightCm + 5.f; };
-	P.Name = AOdysseyNomad::GenerationFor(W)==2 ? TEXT("ODYSSEY_Nomad_G2") : TEXT("ODYSSEY_Nomad_G1");
+	P.Name = FName(*FString::Printf(TEXT("ODYSSEY_Nomad_G%d"), AOdysseyNomad::GenerationFor(W)));
 	W->SpawnActor<AOdysseyNomad>(G + FVector(3000, -5150, Ride(AOdysseyNomad::StaticClass())), FRotator::ZeroRotator, P);
 	P.Name = TEXT("Rover_Pathfinder");
 	Rover = W->SpawnActor<AOdysseyRover>(G + FVector(3000, -3500, Ride(AOdysseyRover::StaticClass())), FRotator(0, 0, 0), P);

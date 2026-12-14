@@ -27,7 +27,7 @@ namespace NomadTest
 {
 using Act=EOdysseyControlAction;
 using Axis=EOdysseyVehicleAxis;
-enum class E {Approach,Open,Clear,Select,Stair,Inside,Seat,Mission,Sit,Inspect,Cameras,Power,Drive,Brake,Reverse,Stop,Leave,Stand,Reopen,Return,Outside,Done,RoundRear,AtBay,Extend,Deploy,Recover,Retract,Stowed};
+enum class E {Approach,Open,Clear,Select,Stair,Inside,Seat,Mission,Sit,Inspect,Cameras,Power,ModeCheck,CrabCheck,Settle,Drive,Brake,Reverse,Stop,Leave,Stand,Reopen,Return,Outside,Done,RoundRear,AtBay,Extend,Deploy,Recover,Retract,Stowed};
 
 struct FTrip
 {
@@ -39,7 +39,20 @@ struct FTrip
     E Stage=E::Approach;
     int32 Number=1;
     int32 Changes=0,FitIndex=0;
-    bool bSecond=false,bRiding=false;
+    bool bSecond=false,bRiding=false,bAdvanced=false,bModesChecked=false;
+    double PeakLift=0.,CrabYaw=0.;
+    FTransform CrabOrigin;
+    double WheelSteer(int32 I) const
+    {
+        const auto AxisY=N->GetPiecePose(FName(*FString::Printf(TEXT("Wheel%d"),I))).GetRotation().GetRightVector();
+        return FMath::RadiansToDegrees(FMath::Atan2(-AxisY.X,AxisY.Y));
+    }
+    void AimAtKey(double X,double Y,double Z)
+    {
+        Cam()->Recenter();
+        const auto Aim=FVector(X-126.,Y+76.,Z-156.).Rotation();
+        Cam()->AddLookInput(FVector2D(Aim.Yaw,Aim.Pitch));
+    }
     TWeakObjectPtr<UStaticMesh> SampleTray;
     TSet<FName> Views;
     double RockStroke=0,LipStroke=0;
@@ -162,11 +175,26 @@ struct FTrip
                 for (TActorIterator<AOdysseyNomad> It(W);It;++It) N=*It;
             }
             if (!N.IsValid()) return false;
-            if (N->IsSecondGeneration()!=bSecond || N->PieceCount()!=(bSecond?36:44)) return Fail(TEXT("Missing modules or incorrect generation"));
+            if (N->IsThirdGeneration()!=bAdvanced || N->HasMissionStation()!=bSecond ||
+                N->PieceCount()!=(bAdvanced?32:bSecond?36:44)) return Fail(TEXT("Missing modules or incorrect generation"));
             if (bSecond)
             {
                 if (!N->WheelsSupported()) return Fail(TEXT("Initial wheel contact"));
-                Test->AddInfo(TEXT("NM_SPAWN G2 36 modules, 4 of 4 wheels supported"));
+                Test->AddInfo(bAdvanced ? TEXT("NM_SPAWN G3 32 modules, 4 of 4 wheels supported") :
+                    TEXT("NM_SPAWN G2 36 modules, 4 of 4 wheels supported"));
+                if (bAdvanced)
+                {
+                    FCollisionQueryParams Q(SCENE_QUERY_STAT(NomadG3Body),false,Hero.Get());
+                    auto Blocked=[&](FVector Point)
+                    {
+                        return N->GetWorld()->OverlapBlockingTestByChannel(N->GetActorTransform().TransformPosition(Point),
+                            FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(3),Q);
+                    };
+                    if (!Blocked({0,0,19}) || !Blocked({-43,-151,110}) || !Blocked({124,-76,97}) ||
+                        !Blocked({124,76,97}) || !Blocked({286,0,61}) || !Blocked({-302,0,95}) ||
+                        !Blocked({210,173,0}) || Blocked({41,0,115})) return Fail(TEXT("Cabin collision proxies"));
+                    Test->AddInfo(TEXT("NM_HULL floor door seats body payload wheel and free aisle"));
+                }
                 UStaticMeshComponent* Pod=nullptr;
                 TInlineComponentArray<UStaticMeshComponent*> Parts(N.Get());
                 for (auto* Item:Parts)
@@ -176,7 +204,7 @@ struct FTrip
                 }
                 if (!Pod || !SampleTray.IsValid() || Pod->GetAttachParent()!=N->PayloadInterface.Get()) return Fail(TEXT("Science rails"));
                 UStaticMesh* Original=Pod->GetStaticMesh();
-                if (!Original || !N->SetMissionPayload(SampleTray.Get()) || Pod->GetStaticMesh()!=SampleTray.Get() ||
+                if ((bAdvanced && !N->HasLatchedPayload()) || !Original || !N->SetMissionPayload(SampleTray.Get()) || Pod->GetStaticMesh()!=SampleTray.Get() ||
                     !N->SetMissionPayload(nullptr) || Pod->GetStaticMesh()!=Original) return Fail(TEXT("Payload swap"));
                 Test->AddInfo(TEXT("NM_SCIENCE dock, exchange and restore"));
             }
@@ -212,7 +240,21 @@ struct FTrip
             if (T<.32 || Avatar->GetCrewNumber()!=Number || Avatar->GetHelmet()!=EOdysseyHelmet::Sealed) return false;
             PC->SetControlRotation(FRotator(0,90,0));
             return Next(E::Stair);
-        case E::Stair:return Walk(-43,-114,E::Inside);
+        case E::Stair:
+            if (bAdvanced && !bIssued)
+            {
+                if (N->HatchFraction()<.999 || N->GetPiecePose(TEXT("PortHatch")).GetRotation().GetAngle()<1.5)
+                    return Fail(TEXT("Hatch travel"));
+                for (int32 I=0;I<4;++I)
+                {
+                    const auto Step=N->GetPiecePose(FName(*FString::Printf(TEXT("Tread%d"),I)));
+                    if (FVector::Dist(Step.GetLocation(),FVector(-43,-171.-30.5*I,1.-20.*I))>1)
+                        return Fail(TEXT("Stair extension"));
+                }
+                Test->AddInfo(FString::Printf(TEXT("NM_ENTRY %02d hatch open four treads deployed"),Number));
+                bIssued=true;
+            }
+            return Walk(-43,-114,E::Inside);
         case E::Inside:
             if (Local().Z<103 || Local().Z>127) return Fail(TEXT("step or floor height"));
             return Walk(-43,0,E::Seat);
@@ -228,6 +270,9 @@ struct FTrip
             if (PC->GetPawn()!=N.Get()) return false;
             if (T<2.27 || N->GetOccupant()!=Hero.Get() || Hero->GetAttachParentActor()!=N.Get()) return Fail(TEXT("seat transit"));
             if (N->InMissionSeat()!=bRiding) return Fail(TEXT("Incorrect occupied seat"));
+            if (bAdvanced && bRiding && (N->HandleAction(Act::EngineToggle) || N->HandleAction(Act::ModeCycle) ||
+                N->HandleAction(Act::ReverseToggle) || N->SetCrab(true) || N->IsEngineRunning()))
+                return Fail(TEXT("Mission drive command accepted"));
             if (bRiding && (N->HandleAction(Act::ParkingBrakeToggle) || !N->IsParkingBrakeOn())) return Fail(TEXT("Passenger drive lock"));
             Cam()->SetProfile(TEXT("cockpit"));
             return Next(E::Inspect);
@@ -248,6 +293,20 @@ struct FTrip
                 Reach=FMath::Max(Reach,FVector::Dist(Body->GetSocketLocation(I?TEXT("middle_01_r"):TEXT("middle_01_l")),N->PilotGripWorld(I==1)));
                 const FVector Foot=Joint(I?TEXT("foot_r"):TEXT("foot_l"));
                 FootError=FMath::Max(FootError,FVector::Dist(Foot,FVector(171,(bRiding?76:-76)+(I?14:-14),32)));
+            }
+            if (bAdvanced)
+            {
+                double Knee=100.,Shoulder=100.;
+                for (int32 Side=0;Side<2;++Side)
+                {
+                    // Measured in the vehicle frame from animated joints. Allow for boots, knee pad and sleeve.
+                    Knee=FMath::Min(Knee,178.5-Joint(Side?TEXT("calf_r"):TEXT("calf_l")).X-9.);
+                    Shoulder=FMath::Min(Shoulder,144.-FMath::Abs(Joint(Side?TEXT("upperarm_r"):TEXT("upperarm_l")).Y)-11.);
+                }
+                if (Knee<=0 || Shoulder<=0 || Eye.Z<146. || Eye.Z+18.>221. ||
+                    FMath::Abs(Eye.Y-(bRiding?76.:-76.))>6.) return Fail(TEXT("Seat envelope"));
+                Test->AddInfo(FString::Printf(TEXT("NM_CLEAR %02d %s %d knee %.2f shoulder %.2f roof %.2f cm"),
+                    Number,bRiding?TEXT("MISSION"):TEXT("DRIVER"),FitIndex,Knee,Shoulder,221.-Eye.Z-18.));
             }
             if (bSecond)
             {
@@ -291,6 +350,11 @@ struct FTrip
         case E::Power:
             if (!N->IsEngineRunning()) return false;
             if (N->IsParkingBrakeOn()) Router->DispatchAction(Act::ParkingBrakeToggle);
+            if (bAdvanced && !bModesChecked)
+            {
+                Cam()->SetProfile(TEXT("cockpit"));
+                return Next(E::ModeCheck);
+            }
             // A temporary local proving strip on the existing apron, removed with this test.
             Obstacle(TEXT("NomadGradeUp"),false,{1010,0,-14},{400,690,52},3.5);
             Obstacle(TEXT("NomadGradeDown"),false,{1410,0,-14},{400,690,52},-3.5);
@@ -298,6 +362,71 @@ struct FTrip
             Obstacle(TEXT("NomadLip"),false,{2200,180,2},{82,147,12},0);
             Start=N->GetDistanceTravelledM();Heading=N->GetActorRotation().Yaw;
             return Next(E::Drive);
+        case E::ModeCheck:
+            if (Cam()->IsBlending() || T<1.) return false;
+            if (!bIssued)
+            {
+                AimAtKey(178.65,-7.7,91.7);
+                bIssued=true;
+                return false;
+            }
+            if (T<1.25) return false;
+            if (N->HasFourWheelSteering())
+            {
+                Router->DispatchAction(Act::Interact);
+                if (N->HasFourWheelSteering()) return Fail(TEXT("Cockpit steering override"));
+            }
+            Input.Axes[int32(Axis::Steer)]=.24f;
+            if (T<1.89) return false;
+            if (FMath::Abs(WheelSteer(1))<1. || FMath::Abs(WheelSteer(3))>.35)
+                return Fail(TEXT("Front axle isolation"));
+            AimAtKey(178.65,-7.7,91.7);
+            return Next(E::CrabCheck);
+        case E::CrabCheck:
+            if (T<.15) return false;
+            if (!bIssued)
+            {
+                Router->DispatchAction(Act::Interact);
+                if (!N->HasFourWheelSteering()) return Fail(TEXT("Unable to restore 4WS"));
+                bIssued=true;
+            }
+            if (T<.56) return false;
+            if (!N->IsCrabbing())
+            {
+                if (WheelSteer(1)*WheelSteer(3)>=-.2) return Fail(TEXT("Rear axle counter-steer"));
+                Cam()->Recenter();
+                CrabYaw=N->GetActorRotation().Yaw;
+                CrabOrigin=N->GetActorTransform();
+                Router->DispatchAction(Act::ModeCycle);
+                Router->DispatchAction(Act::StabilizeToggle);
+                if (!N->IsCrawling() || !N->IsCrabbing()) return Fail(TEXT("Crab and crawl selection"));
+            }
+            // Use a deliberate pedal input above the low-range rolling-resistance threshold.
+            Input.Axes[int32(Axis::Forward)]=.86f;
+            PeakLift=FMath::Max(PeakLift,double(N->ActiveRideHeight()-79.f));
+            if (T<1.37) return false;
+            if (FMath::Abs(CrabOrigin.InverseTransformPosition(N->GetActorLocation()).Y)<.3 || PeakLift<2.8 || N->WheelOffset(1)>-1.8 || FMath::Abs(WheelSteer(1))<1. ||
+                FMath::Abs(WheelSteer(1)-WheelSteer(3))>.5 || N->GetSpeedMs()<.06 ||
+                FMath::Abs(FRotator::NormalizeAxis(N->GetActorRotation().Yaw-CrabYaw))>.5)
+                return Fail(FString::Printf(TEXT("Crab travel lift %.2f offset %.2f steer %.2f %.2f"),PeakLift,
+                    N->WheelOffset(1),WheelSteer(1),WheelSteer(3)));
+            Test->AddInfo(FString::Printf(TEXT("NM_MODES front, 4WS, crab %.2f %.2f deg, crawl lift %.2f cm lateral %.2f cm"),
+                WheelSteer(1),WheelSteer(3),PeakLift,CrabOrigin.InverseTransformPosition(N->GetActorLocation()).Y));
+            Input.Reset();
+            Router->DispatchAction(Act::StabilizeToggle);
+            Router->DispatchAction(Act::ModeCycle);
+            return Next(E::Settle);
+        case E::Settle:
+            Input.Axes[int32(Axis::Brake)]=1;
+            if (T<1.45 || N->GetSpeedMs()>.03) return false;
+            if (N->IsCrabbing() || !N->HasFourWheelSteering() || N->IsCrawling() || N->ActiveRideHeight()>79.1)
+                return Fail(TEXT("Road mode restore"));
+            Input.Reset();
+            Cam()->SetProfile(TEXT("orbit"));
+            Cam()->Recenter();
+            Cam()->AddLookInput(FVector2D(133,2));
+            bModesChecked=true;
+            return Next(E::Power);
         case E::Drive:
         {
             const double Dist=N->GetDistanceTravelledM()-Start;
@@ -332,6 +461,7 @@ struct FTrip
         case E::Reverse:
             Input.Axes[int32(Axis::Forward)]=.82;
             if (N->GetForwardSpeedMs()>-.65) return false;
+            if (bAdvanced) Test->AddInfo(TEXT("NM_REVERSE braked and exceeded 0.65 m/s in reverse"));
             Input.Reset();
             return Next(E::Stop);
         case E::Stop:
@@ -412,6 +542,17 @@ bool FOdysseyNomadSecond::RunTest(const FString&)
     auto Trip=MakeShared<NomadTest::FTrip>();
     Trip->Test=this;
     Trip->bSecond=true;
+    ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Trip](){return Trip->Tick();}));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyNomadThird,"Odyssey.Nomad.G3",
+    EAutomationTestFlags::EditorContext|EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
+bool FOdysseyNomadThird::RunTest(const FString&)
+{
+    auto Trip=MakeShared<NomadTest::FTrip>();
+    Trip->Test=this;
+    Trip->bSecond=true;
+    Trip->bAdvanced=true;
     ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Trip](){return Trip->Tick();}));
     return true;
 }

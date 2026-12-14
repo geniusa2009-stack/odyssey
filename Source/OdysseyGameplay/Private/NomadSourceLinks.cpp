@@ -10,10 +10,10 @@ namespace
 {
 void LinkNomadSources(const TArray<FString>& Args)
 {
-    if (Args.Num()!=2 || (Args[0]!=TEXT("G1") && Args[0]!=TEXT("G2")) ||
+    if (Args.Num()!=2 || (Args[0]!=TEXT("G1") && Args[0]!=TEXT("G2") && Args[0]!=TEXT("G3")) ||
         !Args[1].StartsWith(TEXT("SM_NM")) || !FChar::IsAlpha(Args[1][0])) return;
     for (TCHAR C:Args[1]) if (!FChar::IsAlnum(C) && C!='_') return;
-    const FString Folder=Args[0]==TEXT("G2") ? TEXT("G2/") : TEXT("");
+    const FString Folder=Args[0]==TEXT("G1") ? FString() : Args[0]+TEXT("/");
     const FString Package=TEXT("/Game/Vehicles/Nomad/")+Folder+TEXT("Modules/")+Args[1];
     auto* Mesh=LoadObject<UStaticMesh>(nullptr,*(Package+TEXT(".")+Args[1]));
     if (!Mesh || !Mesh->GetAssetImportData() || Mesh->GetNumSourceModels()!=4) return;

@@ -16,7 +16,14 @@ public:
     AOdysseyNomad();
     virtual void BeginPlay() override;
     static int32 GenerationFor(const UWorld* World);
-    bool IsSecondGeneration() const { return bSecond; }
+    bool IsSecondGeneration() const { return bSecond && !bAdvanced; }
+    bool HasMissionStation() const { return bSecond; }
+    bool IsThirdGeneration() const { return bAdvanced; }
+    bool IsCrabbing() const {return bCrab;}
+    bool HasFourWheelSteering() const {return !bFrontOnly && !bCrab;}
+    bool IsCrawling() const {return bCrawl;}
+    float ActiveRideHeight() const;
+    bool HasLatchedPayload() const;
     bool InMissionSeat() const { return bPassenger; }
     void ResetStation();
     bool WheelsSupported() const;
@@ -66,6 +73,9 @@ private:
     bool bHatch=false,bBay=false,bCabin=true,bHazards=false,bCrab=false,bCrawl=false;
     int32 Fault=INDEX_NONE;
     bool bSecond=false,bPassenger=false;
+    bool bAdvanced=false,bFrontOnly=false,bServiceStop=false;
+    bool bMonitorLink=false,bInspectPayload=false;
+    bool UseAdvancedKey(const FVector& Hit);
     bool Supported[4]={};
     int32 ExpectedModules() const;
     void SelectStation(bool bMission);

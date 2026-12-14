@@ -19,6 +19,7 @@ struct FNomadPiece { const TCHAR* Key; const TCHAR* Asset; bool bExplorer; FVect
 struct FNomadBox { const TCHAR* Key; FVector Center; FVector Size; };
 #include "NomadLayout.inl"
 #include "NomadG2Layout.inl"
+#include "NomadG3Layout.inl"
 FName Indexed(const TCHAR* Stem,int32 I) {return FName(*FString::Printf(TEXT("%s%d"),Stem,I));}
 bool Block(FText& Reason,const TCHAR* What) {Reason=FText::FromString(What);return false;}
 }
@@ -75,41 +76,45 @@ AOdysseyNomad::AOdysseyNomad()
 
 int32 AOdysseyNomad::GenerationFor(const UWorld* World)
 {
-    int32 Generation=2;
+    int32 Generation=3;
     if (World)
         if (const TCHAR* Value=World->URL.GetOption(TEXT("NomadGeneration="),nullptr))
             Generation=FCString::Atoi(Value);
     FParse::Value(FCommandLine::Get(),TEXT("NomadGeneration="),Generation);
-    return Generation==1 ? 1 : 2;
+    return FMath::Clamp(Generation,1,3);
 }
 
 int32 AOdysseyNomad::ExpectedModules() const
 {
+    if (bAdvanced) return UE_ARRAY_COUNT(NomadG3Pieces);
     return bSecond ? UE_ARRAY_COUNT(NomadG2Pieces) : UE_ARRAY_COUNT(NomadPieces);
 }
 
 void AOdysseyNomad::BeginPlay()
 {
-    bSecond=GenerationFor(GetWorld())==2;
+    const int32 Generation=GenerationFor(GetWorld());
+    bSecond=Generation>=2; // Mission-seat capability shared by G2 and its derivative.
+    bAdvanced=Generation==3;
     if (bSecond)
     {
-        Definition->DisplayName=FText::FromString(TEXT("ODYSSEY NOMAD  /  G2"));
+        Definition->DisplayName=FText::FromString(FString::Printf(TEXT("ODYSSEY NOMAD  /  G%d"),Generation));
         for (auto& Camera:Definition->CameraProfiles)
         {
-            if (Camera.Id==TEXT("wheel")) Camera.PivotOffset=FVector(321,-265,17);
-            if (Camera.Id==TEXT("chase")) Camera.PivotOffset.Z=176;
+            if (Camera.Id==TEXT("wheel")) Camera.PivotOffset=bAdvanced?FVector(315,-273,11):FVector(321,-265,17);
+            if (Camera.Id==TEXT("chase")) Camera.PivotOffset.Z=bAdvanced?170:176;
             if (Camera.Kind==EOdysseyCameraKind::VehicleCockpit) Camera.FOV=97;
         }
     }
     Super::BeginPlay();
-    const FNomadPiece* Layout=bSecond ? NomadG2Pieces : NomadPieces;
+    const FNomadPiece* Layout=bAdvanced ? NomadG3Pieces : bSecond ? NomadG2Pieces : NomadPieces;
     for (int32 I=0;I<ExpectedModules();++I)
     {
         const auto& P=Layout[I];
         FString Asset=P.Asset;
         const bool bOriginal=!bSecond || Asset.RemoveFromStart(TEXT("G1_"));
         const TCHAR* Prefix=P.bExplorer ? TEXT("/Game/Vehicles/Explorer/Modules/SM_") :
-            bOriginal ? TEXT("/Game/Vehicles/Nomad/Modules/SM_NM_") : TEXT("/Game/Vehicles/Nomad/G2/Modules/SM_NM2_");
+            bOriginal ? TEXT("/Game/Vehicles/Nomad/Modules/SM_NM_") :
+            bAdvanced ? TEXT("/Game/Vehicles/Nomad/G3/Modules/SM_NM3_") : TEXT("/Game/Vehicles/Nomad/G2/Modules/SM_NM2_");
         const FString Path=FString(Prefix)+Asset;
         UStaticMesh* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
         if (!ensureMsgf(Mesh,TEXT("Missing %s"),*Path)) continue;
@@ -124,7 +129,7 @@ void AOdysseyNomad::BeginPlay()
         M->SetRelativeLocationAndRotation(bPayload?FVector::ZeroVector:P.Position,
             P.bExplorer ? FQuat(FVector(1,0,1).GetSafeNormal(),UE_DOUBLE_PI) : FRotator(0,P.Yaw,0).Quaternion());
         if (Key==TEXT("Lab") || Key==TEXT("FlightDeck") || Key==TEXT("PassengerDisplay") ||
-            Key==TEXT("NavigationDisplay") || Key==TEXT("SystemsDisplay")) M->SetCullDistance(2100.f);
+            Key==TEXT("NavigationDisplay") || Key==TEXT("SystemsDisplay")) M->SetCullDistance(bAdvanced?1450.f:2100.f);
         M->RegisterComponent();
         Parts.Add(Key,M);
     }
@@ -149,13 +154,14 @@ void AOdysseyNomad::BeginPlay()
     };
     for (int32 Side:{-1,1})
     {
-        Lamp({317.,Side*168.,46.},{-9.,Side*5.,0},47000,3270,29,{.8f,.93f,1.f});
+        Lamp({bAdvanced?316.:317.,Side*(bAdvanced?158.:168.),bAdvanced?45.:46.},{-9.,Side*5.,0},47000,3270,29,{.8f,.93f,1.f});
         Lamp({-46.,Side*158.,233.},{-54.,Side*90.,0},3800,710,51,{1.f,.89f,.74f});
         Lamp({-309.,Side*173.,45.},{-14.,180.+Side*15.,0},5800,1010,44,{.89f,.94f,1.f});
-        Lamp({-221.,Side*109.,bSecond?258.:268.},{0,0,0},680,225,0,{1.f,.20f,.022f});
+        Lamp({bAdvanced?-211.: -221.,Side*(bAdvanced?104.:109.),bAdvanced?252.:(bSecond?258.:268.)},{0,0,0},680,225,0,{1.f,.20f,.022f});
     }
     Lamp({26.,0,216.},{0,0,0},790,242,0,{.83f,.93f,1.f});
     if (bSecond) Lamp({-43.,-162.,6.},{-34.,-90.,0},960,207,43,{1.f,.90f,.76f});
+    if (bAdvanced) Lamp({-321.,0,216.},{-29.,180.,0},1500,265,44,{.85f,.97f,1.f});
     UpdateVisuals(0);
 }
 
@@ -184,6 +190,12 @@ void AOdysseyNomad::MakeCabin()
     }
     for (int32 I=0;I<4;++I)
         TyreContact.Add(Collider(FVector(I<2?210:-210,I%2?173:-173,0),FVector(139,55,144)));
+    if (bAdvanced)
+    {
+        // Front pressure bulkhead and dock. Preserve the cross-aisle and moving pad.
+        Collider(FVector(286,0,54),FVector(40,218,105));
+        Collider(FVector(-302,0,79),FVector(48,214,136));
+    }
     // The existing drone samples ECC_Visibility for both home height and ground contact.
     // Register a single pad face on the moving pallet for its motor startup and return.
     auto* Pad=NewObject<UBoxComponent>(this,TEXT("SurveyPad"));
@@ -330,7 +342,11 @@ void AOdysseyNomad::SelectStation(bool bMission)
 
 void AOdysseyNomad::ResetStation()
 {
-    if (bPassenger) SelectStation(false);
+    if (bPassenger)
+    {
+        bInspectPayload=false;
+        SelectStation(false);
+    }
 }
 
 void AOdysseyNomad::HandleControlFrame(const FOdysseyControlFrame& Frame,float Dt)
@@ -451,7 +467,7 @@ void AOdysseyNomad::UpdateSuspension(float Dt)
         }
         Stroke[I]=FMath::FInterpTo(Stroke[I],FMath::Clamp(Travel[I]-S*RollLoad,-18.f,15.f),Dt,14.f);
         const float Rise=Stroke[I];
-        const float Yaw=bCrab?Steering:F>0?Steering:-Steering*.45f*FMath::Clamp(1.f-FMath::Abs(Speed)*.10f,0.f,1.f);
+        const float Yaw=bCrab?Steering:F>0?Steering:bFrontOnly?0.f:-Steering*.45f*FMath::Clamp(1.f-FMath::Abs(Speed)*.10f,0.f,1.f);
         const float Azimuth=(S<0?180:0)+Yaw;
         const FVector Actual=Center+FVector(0,0,Rise);
         auto* Rim=Parts.FindChecked(Indexed(TEXT("Wheel"),I)).Get();
@@ -470,7 +486,7 @@ void AOdysseyNomad::UpdateSuspension(float Dt)
 
 void AOdysseyNomad::UpdateLights()
 {
-    if (Lamps.Num()!=(bSecond?10:9)) return;
+    if (Lamps.Num()!=(bAdvanced?11:bSecond?10:9)) return;
     const bool bFlash=(bHazards || Fault>=0 || Power==EOdysseyPowerState::Damaged) &&
         FMath::Fmod(GetWorld()->GetTimeSeconds(),1.)<.44;
     for (int32 K:{0,4})
@@ -480,7 +496,8 @@ void AOdysseyNomad::UpdateLights()
         Lamps[K+2]->SetVisibility(bReverse || Bay>.1f);
         Lamps[K+3]->SetVisibility(bFlash);
     }
-    if (bSecond) Lamps[9]->SetVisibility(Hatch>.12f);
+    if (bSecond) Lamps[9]->SetVisibility(Hatch>(bAdvanced?.57f:.12f));
+    if (bAdvanced) Lamps[10]->SetVisibility(Bay>.44f || bInspectPayload);
     Lamps[8]->SetVisibility(bCabin || Hatch>.1f);
 }
 
@@ -500,6 +517,16 @@ void AOdysseyNomad::UpdateVisuals(float Dt)
 void AOdysseyNomad::ComputeForces(float H,const FOdysseyVehicleControls& C,FOdysseyVehicleForces& Out)
 {
     FOdysseyVehicleControls Demand=C;
+    if (bAdvanced)
+    {
+        // The existing ground probe and independently animated struts absorb a 30 mm crawl lift.
+        const bool bLift=bCrawl && !bPassenger && !bParkingBrake && IsEngineRunning() && IsOccupied();
+        const float Prior=Definition->RideHeightCm;
+        const float Height=FMath::FInterpConstantTo(Prior,bLift?82.f:79.f,H,6.f);
+        Definition->RideHeightCm=Height;
+        if (bGrounded && Height<Prior) AddActorWorldOffset(FVector(0,0,Height-Prior),false);
+        if (bServiceStop) { Demand.Forward=0; Demand.Brake=1; bParkingBrake=true; }
+    }
     if (bPassenger || Hatch>0 || Bay>0 || bHatch || bBay)
     {
         Demand.Forward=0; Demand.Brake=1; bParkingBrake=true;
@@ -523,12 +550,12 @@ void AOdysseyNomad::ComputeForces(float H,const FOdysseyVehicleControls& C,FOdys
     else
     {
         const float Coupling=.45f*FMath::Clamp(1.f-float(FMath::Abs(V))*.10f,0.f,1.f);
-        AngularVelocity.Z*=1.f+Coupling;
+        if (!bFrontOnly) AngularVelocity.Z*=1.f+Coupling;
     }
 }
 bool AOdysseyNomad::SetCrab(bool bEnabled)
 {
-    if (GetSpeedMs()>2.5) return false;
+    if (bPassenger || GetSpeedMs()>2.5) return false;
     bCrab=bEnabled;
     return true;
 }
@@ -537,10 +564,28 @@ void AOdysseyNomad::SetWheelFault(int32 Index)
     Fault=(Index>=0 && Index<4)?Index:INDEX_NONE;
     if (Fault>=0) FOdysseyGameplayFeedback::Fire(this,EOdysseyFeedback::Warning);
 }
+float AOdysseyNomad::ActiveRideHeight() const
+{
+    return Definition->RideHeightCm;
+}
+
+bool AOdysseyNomad::HasLatchedPayload() const
+{
+    const auto* Module=Parts.FindRef(TEXT("Science")).Get();
+    return Module && Module->GetStaticMesh()!=nullptr && Module->GetAttachParent()==PayloadInterface.Get() &&
+        Module->GetRelativeLocation().IsNearlyZero(.01f);
+}
+
 bool AOdysseyNomad::SetMissionPayload(UStaticMesh* Payload)
 {
     if (!bParkingBrake || GetSpeedMs()>.1 || !ScienceModule) return false;
-    return Parts.FindChecked(TEXT("Science"))->SetStaticMesh(Payload?Payload:ScienceModule.Get());
+    if (bAdvanced && (bPassenger || Bay>.001f || bBay)) return false;
+    auto* Module=Parts.FindChecked(TEXT("Science")).Get();
+    UStaticMesh* Previous=Module->GetStaticMesh();
+    if (!Module->SetStaticMesh(Payload?Payload:ScienceModule.Get())) return false;
+    if (!bAdvanced || HasLatchedPayload()) return true;
+    Module->SetStaticMesh(Previous);
+    return false;
 }
 bool AOdysseyNomad::NavigateTo(FVector Destination)
 {
@@ -552,10 +597,39 @@ bool AOdysseyNomad::NavigateTo(FVector Destination)
     return true;
 }
 bool AOdysseyNomad::ReturnToBase(){return NavigateTo(HomeLocation);}
+bool AOdysseyNomad::UseAdvancedKey(const FVector& Hit)
+{
+    if (FMath::Abs(Hit.Z-91.7)>4.) return false;
+    const double X0=bPassenger?56.5:-27.3;
+    const int32 Slot=FMath::RoundToInt((Hit.Y-X0)/9.8);
+    if (Slot<0 || Slot>2 || FMath::Abs(Hit.Y-X0-9.8*Slot)>4.2) return false;
+    if (bPassenger)
+    {
+        // Only prepare the landing deck. Remote possession still requires the rear station.
+        if (Slot==0 && bParkingBrake && GetSpeedMs()<.1 && !SurveyDrone.IsValid())
+        {
+            bBay=!bBay;
+            FOdysseyGameplayFeedback::Fire(this,EOdysseyFeedback::Door,1.f);
+        }
+        if (Slot==1) bInspectPayload=!bInspectPayload;
+        if (Slot==2) CabinLights(!bCabin);
+        return true;
+    }
+    if (Slot==0) bMonitorLink=!bMonitorLink;
+    if (Slot==1) SetControlMode(EOdysseyControlAuthority::Manual);
+    if (Slot==2 && GetSpeedMs()<2.5f) {bCrab=false;bFrontOnly=!bFrontOnly;}
+    return true;
+}
+
 bool AOdysseyNomad::HandleAction(EOdysseyControlAction Action)
 {
     if (bPassenger && Action!=EOdysseyControlAction::LightsToggle && Action!=EOdysseyControlAction::Interact &&
         Action!=EOdysseyControlAction::SystemsToggle) return false;
+    if (bAdvanced && bServiceStop && Action==EOdysseyControlAction::ParkingBrakeToggle)
+    {
+        if (GetSpeedMs()>.12f) return false;
+        bServiceStop=false;
+    }
     switch(Action)
     {
     case EOdysseyControlAction::Interact:
@@ -568,7 +642,9 @@ bool AOdysseyNomad::HandleAction(EOdysseyControlAction Action)
             PC->GetPlayerViewPoint(View,Look);
             const FVector Eye=GetActorTransform().InverseTransformPosition(View);
             const FVector Dir=GetActorTransform().InverseTransformVectorNoScale(Look.Vector());
-            if (FVector::DistSquared(Eye,FVector(126,-76,156))<400 && Dir.X>.3)
+            if (bAdvanced && FVector::DistSquared(Eye,FVector(126,bPassenger?76:-76,156))<400 && Dir.X>.3 &&
+                UseAdvancedKey(Eye+Dir*((178.65-Eye.X)/Dir.X))) return true;
+            if (!bPassenger && FVector::DistSquared(Eye,FVector(126,-76,156))<400 && Dir.X>.3)
             {
                 const FVector Hit=Eye+Dir*((178.65-Eye.X)/Dir.X);
                 const int32 Key=FMath::RoundToInt((Hit.Y+97.4)/11.1);
@@ -576,7 +652,15 @@ bool AOdysseyNomad::HandleAction(EOdysseyControlAction Action)
                 constexpr ActionType Keys[]={ActionType::EngineToggle,ActionType::ParkingBrakeToggle,
                     ActionType::ReverseToggle,ActionType::ModeCycle,ActionType::LightsToggle,ActionType::SystemsToggle};
                 if (Key>=0 && Key<UE_ARRAY_COUNT(Keys) && FMath::Abs(Hit.Z-92.1)<4.0 && FMath::Abs(Hit.Y+97.4-11.1*Key)<4.6)
+                {
+                    if (bAdvanced && Key==5)
+                    {
+                        SetControlMode(EOdysseyControlAuthority::Manual);
+                        bServiceStop=bParkingBrake=bHazards=true;
+                        return true;
+                    }
                     return HandleAction(Keys[Key]);
+                }
             }
         }
         CabinLights(!bCabin);
@@ -595,7 +679,15 @@ void AOdysseyNomad::AddHUDLines(FOdysseyHUDData& Out) const
 {
     Super::AddHUDLines(Out);
     if (bPassenger) Out.Lines.Add(TEXT("MISSION SEAT  /  PARKED"));
-    Out.Lines.Add(bCrab?TEXT("CRAB"):TEXT("4WS"));
+    if (bAdvanced)
+    {
+        Out.Lines.Add(bCrab?TEXT("CRAB"):bFrontOnly?TEXT("ROAD / FRONT"):TEXT("ROAD / 4WS"));
+        if (bCrawl) Out.Lines.Add(FString::Printf(TEXT("RIDE +%.0f mm"),(ActiveRideHeight()-79.f)*10.f));
+        if (bMonitorLink) Out.Lines.Add(SurveyDrone.IsValid()?TEXT("COM / DRONE ONLINE"):TEXT("COM / DRONE STOWED"));
+        if (bInspectPayload || bPassenger) Out.Lines.Add(HasLatchedPayload()?TEXT("PAYLOAD LOCKED"):TEXT("CHECK PAYLOAD"));
+        if (bServiceStop) Out.Warnings.Add(TEXT("STOP / PARK TO RELEASE"));
+    }
+    else Out.Lines.Add(bCrab?TEXT("CRAB"):TEXT("4WS"));
     Out.Lines.Add(bCabin?TEXT("CABIN ON"):TEXT("CABIN OFF"));
     if (bCrawl) Out.Lines.Add(TEXT("CRAWL"));
     if (bHazards) Out.Warnings.Add(TEXT("HAZARDS"));

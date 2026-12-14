@@ -107,7 +107,7 @@ void AOdysseyPlayerCameraManager::SelectFor(APawn* Target, const IOdysseyControl
 	ActiveIndex = 0;
 	const auto* Nomad = Cast<AOdysseyNomad>(Target);
 	if (const FName* Chosen = ChosenByContext.Find(C ? C->GetControlContext() : EOdysseyControlContext::None);
-		Chosen && !Cast<AOdysseyExplorer>(Target) && !(Nomad && Nomad->IsSecondGeneration()))
+		Chosen && !Cast<AOdysseyExplorer>(Target) && !(Nomad && Nomad->HasMissionStation()))
 	{
 		for (int32 i = 0; i < L.Num(); ++i)
 		{
