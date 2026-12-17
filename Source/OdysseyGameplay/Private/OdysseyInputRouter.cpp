@@ -19,25 +19,25 @@
 
 namespace
 {
-	using A = EOdysseyControlAction;
+	using RouterAction = EOdysseyControlAction;
 	using X = EOdysseyVehicleAxis;
 	using Ctx = EOdysseyControlContext;
 
 	float Clamp1(float V) { return FMath::Clamp(V, -1.f, 1.f); }
 
 	// Touch button ids owned by the router -> actions.
-	bool TouchAction(FName Id, A& Out)
+	bool TouchAction(FName Id, RouterAction& Out)
 	{
-		static const TMap<FName, A> Map = {
-			{TEXT("use"), A::Interact}, {TEXT("enter"), A::EnterExit}, {TEXT("exit"), A::EnterExit}, {TEXT("jump"), A::Jump},
-			{TEXT("next"), A::CycleCamera}, {TEXT("back"), A::Back}, {TEXT("cam"), A::CycleCamera}, {TEXT("engine"), A::EngineToggle},
-			{TEXT("systems"), A::SystemsToggle}, {TEXT("gear"), A::GearToggle}, {TEXT("flaps"), A::FlapsDown}, {TEXT("flapsup"), A::FlapsUp},
-			{TEXT("lights"), A::LightsToggle}, {TEXT("park"), A::ParkingBrakeToggle}, {TEXT("rev"), A::ReverseToggle},
-			{TEXT("stab"), A::StabilizeToggle}, {TEXT("auto"), A::AutopilotToggle}, {TEXT("mode"), A::ModeCycle},
-			{TEXT("land"), A::LandingAssist}, {TEXT("rcs"), A::RCSToggle}, {TEXT("cut"), A::ThrottleCut}, {TEXT("home"), A::ReturnToOrigin},
-			{TEXT("recenter"), A::RecenterMotion},
+		static const TMap<FName, RouterAction> Map = {
+			{TEXT("use"), RouterAction::Interact}, {TEXT("enter"), RouterAction::EnterExit}, {TEXT("exit"), RouterAction::EnterExit}, {TEXT("jump"), RouterAction::Jump},
+			{TEXT("next"), RouterAction::CycleCamera}, {TEXT("back"), RouterAction::Back}, {TEXT("cam"), RouterAction::CycleCamera}, {TEXT("engine"), RouterAction::EngineToggle},
+			{TEXT("systems"), RouterAction::SystemsToggle}, {TEXT("gear"), RouterAction::GearToggle}, {TEXT("flaps"), RouterAction::FlapsDown}, {TEXT("flapsup"), RouterAction::FlapsUp},
+			{TEXT("lights"), RouterAction::LightsToggle}, {TEXT("park"), RouterAction::ParkingBrakeToggle}, {TEXT("rev"), RouterAction::ReverseToggle},
+			{TEXT("stab"), RouterAction::StabilizeToggle}, {TEXT("auto"), RouterAction::AutopilotToggle}, {TEXT("mode"), RouterAction::ModeCycle},
+			{TEXT("land"), RouterAction::LandingAssist}, {TEXT("rcs"), RouterAction::RCSToggle}, {TEXT("cut"), RouterAction::ThrottleCut}, {TEXT("home"), RouterAction::ReturnToOrigin},
+			{TEXT("recenter"), RouterAction::RecenterMotion},
 		};
-		if (const A* Found = Map.Find(Id))
+		if (const RouterAction* Found = Map.Find(Id))
 		{
 			Out = *Found;
 			return true;
@@ -62,7 +62,7 @@ namespace
 	const FVector2f TR(1.f, 0.f);  // top right
 	const FVector2f TL(0.f, 0.f);  // top left
 
-	FString KeyName(Ctx C, A Action)
+	FString KeyName(Ctx C, RouterAction Action)
 	{
 		for (const FKey& K : UOdysseyInputBindings::Get()->KeysFor(C, Action))
 		{
@@ -341,7 +341,7 @@ void UOdysseyInputRouter::RouteFrame(float Dt)
 		}
 	}
 	LastFrame = Frame;
-	for (A Action : Raw.Pressed)
+	for (RouterAction Action : Raw.Pressed)
 	{
 		DispatchAction(Action);
 	}
@@ -473,7 +473,7 @@ bool UOdysseyInputRouter::EnterOrExit()
 		return true;
 	}
 	// the character's own focus first (it knows what the player is looking at)
-	if (IOdysseyControllable* C = Controllable(); C && C->HandleAction(A::EnterExit))
+	if (IOdysseyControllable* C = Controllable(); C && C->HandleAction(RouterAction::EnterExit))
 	{
 		return true;
 	}
@@ -514,12 +514,12 @@ bool UOdysseyInputRouter::DispatchAction(EOdysseyControlAction Action)
 	IOdysseyControllable* C = Controllable();
 	switch (Action)
 	{
-	case A::EnterExit:
+	case RouterAction::EnterExit:
 		return EnterOrExit();
-	case A::RecenterMotion:
+	case RouterAction::RecenterMotion:
 		RecenterMotion();
 		return true;
-	case A::DebugOverlay:
+	case RouterAction::DebugOverlay:
 #if !UE_BUILD_SHIPPING
 		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("Odyssey.Gameplay.Debug")))
 		{
@@ -529,7 +529,7 @@ bool UOdysseyInputRouter::DispatchAction(EOdysseyControlAction Action)
 #else
 		return false;
 #endif
-	case A::CycleCamera:
+	case RouterAction::CycleCamera:
 		if (C && C->HandleAction(Action))
 		{
 			return true;  // e.g. the character cycles a console panel's controls while engaged
@@ -745,7 +745,7 @@ void UOdysseyInputRouter::UpdateTouchState()
 
 void UOdysseyInputRouter::HandleTouchButton(FName Id)
 {
-	A Action;
+	RouterAction Action;
 	if (TouchAction(Id, Action))
 	{
 		if (Touch)
@@ -787,21 +787,21 @@ FString UOdysseyInputRouter::GetControlHint() const
 	switch (C)
 	{
 	case Ctx::Character:
-		return FString::Printf(TEXT("WASD move · Shift run · %s interact · %s enter vehicle · %s camera"), *KeyName(C, A::Interact), *KeyName(C, A::EnterExit), *KeyName(C, A::CycleCamera));
+		return FString::Printf(TEXT("WASD move · Shift run · %s interact · %s enter vehicle · %s camera"), *KeyName(C, RouterAction::Interact), *KeyName(C, RouterAction::EnterExit), *KeyName(C, RouterAction::CycleCamera));
 	case Ctx::Rover:
 		if (PC() && Cast<AOdysseySpider>(PC()->GetPawn()))
 			return FString::Printf(TEXT("WASD drive · Space brake · %s power · %s mode · %s steer · %s height · %s level · %s camera · %s park · %s hatch · %s exit"),
-				*KeyName(C,A::EngineToggle), *KeyName(C,A::ModeCycle), *KeyName(C,A::AutopilotToggle), *KeyName(C,A::SystemsToggle),
-				*KeyName(C,A::StabilizeToggle), *KeyName(C,A::CycleCamera), *KeyName(C,A::ParkingBrakeToggle), *KeyName(C,A::Interact), *KeyName(C,A::EnterExit));
-		return FString::Printf(TEXT("W/S drive · A/D steer · Space brake · %s power · %s lights · %s camera · %s exit"), *KeyName(C, A::EngineToggle), *KeyName(C, A::LightsToggle), *KeyName(C, A::CycleCamera), *KeyName(C, A::EnterExit));
+				*KeyName(C,RouterAction::EngineToggle), *KeyName(C,RouterAction::ModeCycle), *KeyName(C,RouterAction::AutopilotToggle), *KeyName(C,RouterAction::SystemsToggle),
+				*KeyName(C,RouterAction::StabilizeToggle), *KeyName(C,RouterAction::CycleCamera), *KeyName(C,RouterAction::ParkingBrakeToggle), *KeyName(C,RouterAction::Interact), *KeyName(C,RouterAction::EnterExit));
+		return FString::Printf(TEXT("W/S drive · A/D steer · Space brake · %s power · %s lights · %s camera · %s exit"), *KeyName(C, RouterAction::EngineToggle), *KeyName(C, RouterAction::LightsToggle), *KeyName(C, RouterAction::CycleCamera), *KeyName(C, RouterAction::EnterExit));
 	case Ctx::Aircraft:
 		return FString::Printf(TEXT("W/S pitch · A/D roll · Q/E yaw · Shift/Ctrl throttle · %s engine · %s gear · %s/%s flaps · %s autopilot · %s camera · %s exit"),
-			*KeyName(C, A::EngineToggle), *KeyName(C, A::GearToggle), *KeyName(C, A::FlapsDown), *KeyName(C, A::FlapsUp), *KeyName(C, A::AutopilotToggle), *KeyName(C, A::CycleCamera), *KeyName(C, A::EnterExit));
+			*KeyName(C, RouterAction::EngineToggle), *KeyName(C, RouterAction::GearToggle), *KeyName(C, RouterAction::FlapsDown), *KeyName(C, RouterAction::FlapsUp), *KeyName(C, RouterAction::AutopilotToggle), *KeyName(C, RouterAction::CycleCamera), *KeyName(C, RouterAction::EnterExit));
 	case Ctx::Rocket:
 		return FString::Printf(TEXT("Mouse pitch/yaw · Q/E roll · W/S throttle · A/D lateral · Shift/Ctrl vertical · %s systems · %s ignition · %s autopilot · %s landing · %s camera · %s exit"),
-			*KeyName(C, A::SystemsToggle), *KeyName(C, A::EngineToggle), *KeyName(C, A::AutopilotToggle), *KeyName(C, A::LandingAssist), *KeyName(C, A::CycleCamera), *KeyName(C, A::EnterExit));
+			*KeyName(C, RouterAction::SystemsToggle), *KeyName(C, RouterAction::EngineToggle), *KeyName(C, RouterAction::AutopilotToggle), *KeyName(C, RouterAction::LandingAssist), *KeyName(C, RouterAction::CycleCamera), *KeyName(C, RouterAction::EnterExit));
 	case Ctx::Drone:
-		return FString::Printf(TEXT("W/S/A/D fly · Space/Ctrl climb · Q/E yaw · %s motors · %s return home · %s camera · %s exit"), *KeyName(C, A::EngineToggle), *KeyName(C, A::ReturnToOrigin), *KeyName(C, A::CycleCamera), *KeyName(C, A::EnterExit));
+		return FString::Printf(TEXT("W/S/A/D fly · Space/Ctrl climb · Q/E yaw · %s motors · %s return home · %s camera · %s exit"), *KeyName(C, RouterAction::EngineToggle), *KeyName(C, RouterAction::ReturnToOrigin), *KeyName(C, RouterAction::CycleCamera), *KeyName(C, RouterAction::EnterExit));
 	default:
 		return FString();
 	}

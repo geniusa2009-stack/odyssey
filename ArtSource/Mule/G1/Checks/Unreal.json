@@ -1,0 +1,298 @@
+{
+ "triangles": [
+  114589,
+  69997,
+  12836,
+  9828
+ ],
+ "sections": [
+  110,
+  19,
+  19,
+  19
+ ],
+ "materials": [
+  "MI_EX_Amber",
+  "MI_EX_Cyan",
+  "MI_EX_Deck",
+  "MI_EX_Orange",
+  "MI_EX_Pearl",
+  "MI_EX_Screen",
+  "MI_EX_TaskLight",
+  "MI_MU1_Ceramic",
+  "MI_MU1_Graphite",
+  "MI_MU1_Rubber",
+  "MI_MU1_Titanium",
+  "M_EX_Mobile"
+ ],
+ "modules": {
+  "Keel": {
+   "triangles": [
+    9817,
+    9145,
+    2420,
+    2196
+   ],
+   "sections": [
+    10,
+    1,
+    1,
+    1
+   ]
+  },
+  "Bogie0": {
+   "triangles": [
+    3132,
+    2124,
+    452,
+    308
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Drive0": {
+   "triangles": [
+    12478,
+    6670,
+    1004,
+    756
+   ],
+   "sections": [
+    7,
+    1,
+    1,
+    1
+   ]
+  },
+  "Bogie1": {
+   "triangles": [
+    3132,
+    2124,
+    452,
+    308
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Drive1": {
+   "triangles": [
+    12478,
+    6670,
+    1004,
+    756
+   ],
+   "sections": [
+    7,
+    1,
+    1,
+    1
+   ]
+  },
+  "Bogie2": {
+   "triangles": [
+    3132,
+    2124,
+    452,
+    308
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Drive2": {
+   "triangles": [
+    12478,
+    6670,
+    1004,
+    756
+   ],
+   "sections": [
+    7,
+    1,
+    1,
+    1
+   ]
+  },
+  "Bogie3": {
+   "triangles": [
+    3132,
+    2124,
+    452,
+    308
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Drive3": {
+   "triangles": [
+    12478,
+    6670,
+    1004,
+    756
+   ],
+   "sections": [
+    7,
+    1,
+    1,
+    1
+   ]
+  },
+  "Bogie4": {
+   "triangles": [
+    3132,
+    2124,
+    452,
+    308
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Drive4": {
+   "triangles": [
+    12478,
+    6670,
+    1004,
+    756
+   ],
+   "sections": [
+    7,
+    1,
+    1,
+    1
+   ]
+  },
+  "Bogie5": {
+   "triangles": [
+    3132,
+    2124,
+    452,
+    308
+   ],
+   "sections": [
+    5,
+    1,
+    1,
+    1
+   ]
+  },
+  "Drive5": {
+   "triangles": [
+    12478,
+    6670,
+    1004,
+    756
+   ],
+   "sections": [
+    7,
+    1,
+    1,
+    1
+   ]
+  },
+  "Turntable": {
+   "triangles": [
+    648,
+    456,
+    232,
+    168
+   ],
+   "sections": [
+    4,
+    1,
+    1,
+    1
+   ]
+  },
+  "Boom": {
+   "triangles": [
+    3638,
+    2630,
+    512,
+    368
+   ],
+   "sections": [
+    6,
+    1,
+    1,
+    1
+   ]
+  },
+  "Reach": {
+   "triangles": [
+    3594,
+    2586,
+    512,
+    368
+   ],
+   "sections": [
+    6,
+    1,
+    1,
+    1
+   ]
+  },
+  "Grapple": {
+   "triangles": [
+    2792,
+    1976,
+    304,
+    224
+   ],
+   "sections": [
+    6,
+    1,
+    1,
+    1
+   ]
+  },
+  "Lock0": {
+   "triangles": [
+    220,
+    220,
+    60,
+    60
+   ],
+   "sections": [
+    3,
+    1,
+    1,
+    1
+   ]
+  },
+  "Lock1": {
+   "triangles": [
+    220,
+    220,
+    60,
+    60
+   ],
+   "sections": [
+    3,
+    1,
+    1,
+    1
+   ]
+  }
+ },
+ "android_min_lod": 2,
+ "finish": "CLEAN"
+}
