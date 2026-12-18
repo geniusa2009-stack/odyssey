@@ -1,4 +1,5 @@
 #include "OdysseyMotionAuthority.h"
+#include "OdysseyShapeKit.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -95,15 +96,28 @@ void AOdysseySurfaceOperations::SetupHorizon()
     R.Sun->SetDynamicShadowCascades(Mobile()?2:3);
     R.Sun->RegisterComponent();
     auto* Air=Scene<USkyAtmosphereComponent>(this);
-    Air->SetRayleighScatteringScale(.58f);
+    // Coefficients are in inverse kilometres. The hue is normalized by Sky Atmosphere.
+    Air->SetRayleighScatteringScale(.0192f);
     Air->SetRayleighExponentialDistribution(6.1f);
-    Air->SetMieScatteringScale(1.12f);
+    Air->SetMieScatteringScale(.00448f);
     Air->SetMieExponentialDistribution(1.05f);
     Air->RegisterComponent();
     R.Fill=Scene<USkyLightComponent>(this);
+    R.Fill->SetRelativeLocation({0,0,2500});
     R.Fill->SetRealTimeCaptureEnabled(!Mobile());
     R.Fill->SetCastShadows(false);
     R.Fill->RegisterComponent();
+    if(!Mobile())
+    {
+        // Broad, cool return from the illuminated rift, with no second shadow pass.
+        auto* Bounce=Scene<UDirectionalLightComponent>(this);
+        Bounce->SetAtmosphereSunLight(false);
+        Bounce->SetCastShadows(false);
+        Bounce->SetWorldRotation(FRotator(-47,128,0));
+        Bounce->SetLightColor(FLinearColor(.39,.62,1));
+        Bounce->SetIntensity(.65f);
+        Bounce->RegisterComponent();
+    }
     R.Fog=Scene<UExponentialHeightFogComponent>(this);
     R.Fog->SetFogHeightFalloff(.42f);R.Fog->SetFogMaxOpacity(.965f);
     R.Fog->RegisterComponent();
@@ -141,12 +155,34 @@ void AOdysseySurfaceOperations::SetupHorizon()
     for(int I=0;I<17;++I)
     {
         const double X=14900.+I*1810.,Y=-10900.+2300*FMath::Sin(I*.52);
-        const double H=38.+31.*FMath::Abs(FMath::Cos(I*1.7));
-        auto* Spire=NewPiece(TEXT("Escarpment"),{X,Y,-3250},FRotator(-3,I*33,4),{36,28,H+42});
+        const double H=18.+21.*FMath::Abs(FMath::Cos(I*1.7));
+        auto* Spire=NewPiece(TEXT("Escarpment"),{X,Y,-1230},FRotator(-3,I*33,4),{56,49,H});
         Spire->SetCullDistance(Mobile()?31500:78000);
     }
     NewPiece(TEXT("Console"),{11860,4110,0},FRotator(0,140,0));
     NewPiece(TEXT("Crate"),{12070,4170,0},FRotator(0,8,0),FVector(.58));
+    // Luminous edge insets leave the freight road and the landing ellipses clear.
+    int Index=0;
+    auto Inset=[&](FVector At,FVector Size,FLinearColor Colour,float Intensity)
+    {
+        auto* Edge=OdysseyShapeKit::Add(this,RootComponent,*FString::Printf(TEXT("ApronInset%02d"),Index++),
+            0,At,FRotator::ZeroRotator,Size,Colour,false,Intensity);
+        Edge->SetCastShadow(false);Edge->SetCullDistance(14300);
+    };
+    for(double Side:{-1.,1.})
+    {
+        for(double Y:{-1.,1.})for(double X:{-1.,1.})
+        {
+            const FVector Corner(-4150+X*613,825*Side+Y*613,1.5);
+            Inset(Corner-FVector(0,Y*65,0),{.093,1.4,.025},{1,.47,.09},1.7f);
+            Inset(Corner-FVector(X*65,0,0),{1.4,.093,.025},{1,.47,.09},1.7f);
+        }
+        for(int I=0;I<9;++I)
+            Inset({-405.+455*I,Side*481,1.7},{1.95,.068,.024},{.56,.83,1},.85f);
+        Lamp({0,Side*994,384},{.61,.82,1},32800,1150);
+        Lamp({-1100,Side*304,425},{1,.63,.36},18200,804);
+        Lamp({443,Side*1072,320},{1,.72,.44},15600,933);
+    }
     LavaTube();
 }
 void AOdysseySurfaceOperations::Forecast(EHorizonWeather State)
@@ -169,13 +205,14 @@ void AOdysseySurfaceOperations::Daylight(float Dt)
     R.Solar=FMath::Max(0.f,FMath::Sin(Angle))*(1-Front.Dim);
     R.Temperature=FMath::Sin(Angle-.48f)*28-1+Front.Delta;
     const float K=FMath::SmoothStep(0.f,32.f,Altitude);
-    R.Sun->SetWorldRotation(FRotator(-Altitude,126+R.Hours*8,0));
-    R.Sun->SetLightColor(FMath::Lerp(FLinearColor(1,.46,.21),FLinearColor(1,.91,.78),K));
+    R.Sun->SetWorldRotation(FRotator(-Altitude,149+R.Hours*8,0));
+    R.Sun->SetLightColor(FMath::Lerp(FLinearColor(1,.65,.36),FLinearColor(1,.91,.78),K));
     R.Sun->SetIntensity(FMath::Max(.025f,Day*(5.3f+6*K)*(1-.79f*R.Dust)));
-    R.Fill->SetIntensity((.31f+1.04f*Day)*(1-.4f*R.Dust));
+    R.Fill->SetIntensity((.9f+.46f*Day)*(1-.4f*R.Dust));
     R.Stars->SetVisibility(Altitude<-4);
-    R.Fog->SetFogDensity(.009f+.153f*R.Dust*R.Dust);
-    R.Fog->SetFogInscatteringColor(FMath::Lerp(FLinearColor(.035,.048,.092),FMath::Lerp(FLinearColor(.38,.49,.61),FLinearColor(.65,.39,.21),R.Dust),Day));
+    R.Fog->SetStartDistance(1140-820*R.Dust);
+    R.Fog->SetFogDensity(.016f+.225f*R.Dust*R.Dust);
+    R.Fog->SetFogInscatteringColor(FMath::Lerp(FLinearColor(.053,.073,.132),FMath::Lerp(FLinearColor(.38,.49,.61),FLinearColor(.65,.39,.21),R.Dust),Day));
     const bool Underground=(bWatching && Selected==2 && Local(Scout()).X>Mouth.X+385);
     R.Gusts->SetVolumeMultiplier((.025f+.43f*R.Dust)*(Underground?.17f:1.f));
     if(R.GrainsFX)
@@ -196,13 +233,19 @@ void AOdysseySurfaceOperations::SwitchLayers()
     auto* Manager=UDataLayerManager::GetDataLayerManager(GetWorld());
     if(!Manager)return;
     static const TCHAR* Keys[]={TEXT("Forward"),TEXT("Storm"),TEXT("Research")};
+    int Effective=0;
     for(int I=0;I<3;++I)
     {
         FString Path=FString::Printf(TEXT("/Game/Region01/Layers/DL_%s.DL_%s"),Keys[I],Keys[I]);
         auto* Asset=LoadObject<UDataLayerAsset>(nullptr,*Path);
-        if(Asset)Manager->SetDataLayerRuntimeState(Asset,(Desired&(1<<I))?EDataLayerRuntimeState::Activated:EDataLayerRuntimeState::Unloaded);
+        if(!Asset)continue;
+        const auto* Instance=Manager->GetDataLayerInstanceFromAsset(Asset);
+        if(!Instance)continue;
+        Manager->SetDataLayerRuntimeState(Asset,(Desired&(1<<I))?EDataLayerRuntimeState::Activated:EDataLayerRuntimeState::Unloaded);
+        if(Manager->GetDataLayerInstanceEffectiveRuntimeState(Instance)==EDataLayerRuntimeState::Activated)
+            Effective|=1<<I;
     }
-    Region.LayerMask=Desired;
+    Region.LayerMask=Effective;
 }
 void AOdysseySurfaceOperations::Regolith(FVector Focus)
 {
@@ -213,7 +256,11 @@ void AOdysseySurfaceOperations::Regolith(FVector Focus)
     for(auto It=R.Stones.CreateIterator();It;++It)
     {
         const auto D=It.Key()-Center;
-        if(FMath::Max(FMath::Abs(D.X),FMath::Abs(D.Y))>Radius+1){It.Value()->DestroyComponent();It.RemoveCurrent();}
+        if(FMath::Max(FMath::Abs(D.X),FMath::Abs(D.Y))>Radius+1)
+        {
+            R.Grains-=It.Value()->GetInstanceCount();
+            It.Value()->DestroyComponent();It.RemoveCurrent();
+        }
     }
     for(int Ring=0;Ring<=Radius;++Ring)for(int I=-Ring;I<=Ring;++I)for(int J=-Ring;J<=Ring;++J)
     {
@@ -231,15 +278,17 @@ void AOdysseySurfaceOperations::Regolith(FVector Focus)
         Params.PointExtents=FVector(63);Params.Looseness=.6f;
         Params.PointsPerSquaredMeter=Horizon::Mobile()?.027f:.109f;
         auto* Cloud=PCGSurfaceSampler::SampleSurface(nullptr,Params,Ground,nullptr,Bounds);
+        if(!Cloud || Cloud->GetNumPoints()==0)continue;
         auto* Cluster=Horizon::Scene<UInstancedStaticMeshComponent>(this);
         Cluster->SetStaticMesh(AOdysseyMule::Asset(TEXT("LavaFlow")));
+        Cluster->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Region01/Environment/MI_R01_Flow.MI_R01_Flow")));
         Cluster->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Cluster->SetCullDistances(4200,Horizon::Mobile()?6400:11700);
         Cluster->SetCastShadow(!Horizon::Mobile());
         Cluster->RegisterComponent();
         TArray<FTransform> Batch;
         FRandomStream Random(GetTypeHash(Key));
-        if(Cloud)for(int N=0;N<Cloud->GetNumPoints();++N)
+        for(int N=0;N<Cloud->GetNumPoints();++N)
         {
             auto P=Cloud->GetTransform(N).GetLocation();
             if((P.X>-6200 && P.X<3300 && FMath::Abs(P.Y)<3800) ||

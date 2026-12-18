@@ -7,10 +7,30 @@ auto Project=[&](FVector P)
     return Point(.048+.613*FMath::Clamp((P.X-West)/Span,0.,1.),.32+.445*FMath::Clamp(.5+P.Y/Depth,0.,1.));
 };
 auto Inside=[&](FVector P){return P.X>West && P.X<West+Span && FMath::Abs(P.Y)<Depth*.5;};
-for(const auto& K:R.Known)
+// One atlas sample in terrain UVs. Batch each contiguous strip of unexplored cells as one mask.
+static TStrongObjectPtr<UTexture2D> Relief(LoadObject<UTexture2D>(nullptr,TEXT("/Game/Region01/Environment/T_R01_Survey.T_R01_Survey")));
+if(Relief.IsValid())
 {
-    auto A=Project({K.X*5000.,K.Y*5000.,0}),B=Project({K.X*5000.+5000,K.Y*5000.+5000,0});
-    if(B.X-A.X>1 && B.Y-A.Y>1)Tile(A.X/W,A.Y/S,(B.X-A.X)/W,(B.Y-A.Y)/S,{.025,.086,.103,1},1);
+    FSlateImageBrush SurveyTile(Relief.Get(),FVector2f(1024,1024));
+    SurveyTile.SetUVRegion(FBox2d(FVector2d(.5+West/204800.,.5-Depth/409600.),
+                                 FVector2d(.5+(West+Span)/204800.,.5+Depth/409600.)));
+    FSlateDrawElement::MakeBox(Out,L+1,G.ToPaintGeometry(Point(.613,.445),FSlateLayoutTransform(Point(.048,.32))),
+        &SurveyTile,ESlateDrawEffect::None,FLinearColor(1.08f,1.25f,1.21f,1));
+}
+const int EastCell=FMath::CeilToInt((West+Span)/5000.);
+const int SouthCell=FMath::CeilToInt(Depth/10000.);
+const auto* MaskBrush=FCoreStyle::Get().GetBrush("WhiteBrush");
+for(int Y=-SouthCell;Y<SouthCell;++Y)
+{
+    for(int X=FMath::FloorToInt(West/5000.);X<EastCell;)
+    {
+        if(R.Known.Contains(FIntPoint(X,Y))){++X;continue;}
+        const int Begin=X++;
+        while(X<EastCell && !R.Known.Contains(FIntPoint(X,Y)))++X;
+        const auto A=Project({Begin*5000.,Y*5000.,0}),B=Project({X*5000.,Y*5000.+5000,0});
+        FSlateDrawElement::MakeBox(Out,L+2,G.ToPaintGeometry(B-A,FSlateLayoutTransform(A)),MaskBrush,
+            ESlateDrawEffect::None,FLinearColor(.005f,.015f,.024f,1));
+    }
 }
 const int Spacing=R.Forecast?20000:5000;
 for(int I=-5;I<=10;++I)
@@ -35,6 +55,7 @@ for(int I=0;I<R.Survey.Num();++I)
     auto P=Project(Site.Location);
     Halo(P,.008*S,I==7?Amber:Leaf,1.5f);
     if(!R.Forecast && I==1)Draw(P.X/W-.032,P.Y/S+.038,Site.Name,Small,Leaf,.109);
+    if(!R.Forecast && (I==0 || I==2))Draw(P.X/W-.034,P.Y/S+.066,I==0?TEXT("Base basin"):TEXT("Relay notch"),Small,Muted,.108);
     if(R.Forecast && I>=5)Draw(FMath::Min(.52f,P.X/W+.008f),P.Y/S-.015,Site.Name,Small,I==7?Amber:Muted,.108);
 }
 for(const auto& B:Ops->Buildings)if(Inside(B.At) && (B.At.X<20000 || Ops->SurveyVisible(2)))
@@ -55,7 +76,7 @@ for(const auto& B:Ops->Buildings)if(Inside(B.At) && (B.At.X<20000 || Ops->Survey
 for(auto& C:Ops->Team)
 {
     const auto H=Ops->Local(C.Body);
-    if(Inside(H))Halo(Project(H),.0036*S,White,1);
+    if(Inside(H) && !C.Seated)Halo(Project(H),.0036*S,White,1);
 }
 for(int I=0;I<4;++I)
 {
@@ -64,11 +85,15 @@ for(int I=0;I<4;++I)
     auto Tone=R.Links[I]<.3f || V.Damaged()?Amber:Sky;
     auto Heading=V.Pawn->GetActorForwardVector();
     FVector2f Tip(Heading.X*S*.011f,Heading.Y*S*.011f),Side(-Tip.Y*.72f,Tip.X*.72f);
+    if(Ops->Selected!=I && (P-Project(Ops->Fleet[Ops->Selected].LastFix)).Size()<S*.035)
+    {
+        Halo(P,.004*S,Tone,1.2f);continue;
+    }
     PathLine(P+Tip,P-Tip+Side,Tone,2);PathLine(P+Tip,P-Tip-Side,Tone,2);
     if(Ops->Selected==I)
     {
         Halo(P,.021*S,Tone,1.5f);
-        Draw(FMath::Clamp(P.X/W-.03f,.055f,.53f),FMath::Clamp(P.Y/S-.082f,.388f,.644f),
+        Draw(FMath::Clamp(P.X/W-.036f,.055f,.53f),FMath::Clamp(P.Y/S-.085f,.388f,.644f),
             FString::Printf(TEXT("%s  %.0f%%"),*V.Label,R.Links[I]*100),Small,Tone,.123);
     }
 }

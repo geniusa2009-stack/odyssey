@@ -46,7 +46,14 @@ void AOdysseySurfaceOperations::PrepareCave()
     }
     for(int I=0;I<19;++I)
         RockMesh(TEXT("LavaFlow"),{10354.+Stream.RandRange(-90,90),136.+Stream.RandRange(-87,87),48.},FRotator(8,I*24,38),{.79,1.21,Stream.FRandRange(1.1f,3.8f)});
-    Light({10254,144,139},{.1,.56,.84},460,465);
+    Light({10254,144,139},{.1,.56,.84},Region.Active?6700:460,465);
+    if(Region.Active)
+    {
+        // A local assay fixture on the footwall, clear of the walking route.
+        RockMesh(TEXT("Console"),{10300,319,0},FRotator(0,-125,0),{.82,.82,.82});
+        RockMesh(TEXT("Crate"),{10220,362,0},FRotator(0,16,0),{.48,.48,.48});
+        Light({10215,263,279},{.5,.8,1},7200,409);
+    }
     Light({7690,274,370},{.42,.68,1},14300,850);
     Light({8820,-287,334},{1,.61,.31},15800,796);
     Light({9810,-354,318},{.52,.72,1},11500,680);

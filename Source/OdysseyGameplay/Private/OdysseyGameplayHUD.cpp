@@ -1,9 +1,12 @@
 #include "OdysseyGameplayHUD.h"
 #include "OdysseySurfaceOperations.h"
+#include "Engine/Texture2D.h"
+#include "UObject/StrongObjectPtr.h"
 #include "OdysseySpider.h"
 #include "GameFramework/Character.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Brushes/SlateImageBrush.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"

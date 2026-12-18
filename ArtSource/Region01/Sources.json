@@ -31,5 +31,17 @@
     "bytes": 1112243,
     "sha256": "cc585200603027ca808ab68ab4b381d1a828c55d58f010222f5ff687929d084d",
     "acquired": "2026-12-18"
+  },
+  "cliff_diff.jpg": {
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_diff_1k.jpg",
+    "bytes": 927082,
+    "sha256": "ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d",
+    "acquired": "2026-12-18"
+  },
+  "cliff_nor_dx.jpg": {
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_nor_dx_1k.jpg",
+    "bytes": 1140971,
+    "sha256": "33262732e32f2a48200779543bd265f6fbffde7085b450f36a5721f9ade5ebea",
+    "acquired": "2026-12-18"
   }
 }

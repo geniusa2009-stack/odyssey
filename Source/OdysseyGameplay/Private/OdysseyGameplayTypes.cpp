@@ -1,11 +1,25 @@
 #include "OdysseyGameplayTypes.h"
 
 #include "Modules/ModuleManager.h"
+#include "Misc/CommandLine.h"
 #include "OdysseyControllable.h"
 
 DEFINE_LOG_CATEGORY(LogOdysseyGameplay);
 
-IMPLEMENT_MODULE(FDefaultModuleImpl, OdysseyGameplay);
+class FOdysseyGameplayModule final : public FDefaultModuleImpl
+{
+public:
+    virtual void StartupModule() override
+    {
+#if WITH_EDITOR
+        // Uncooked -game loads layer settings before the editor normally opens HLOD tools.
+        if(IsRunningGame() && FParse::Param(FCommandLine::Get(), TEXT("game")) &&
+            FString(FCommandLine::Get()).Contains(TEXT("/Game/Region01/")))
+            FModuleManager::Get().LoadModule(TEXT("WorldPartitionHLODUtilities"));
+#endif
+    }
+};
+IMPLEMENT_MODULE(FOdysseyGameplayModule, OdysseyGameplay);
 
 bool FOdysseyControlFrame::IsIdle() const
 {

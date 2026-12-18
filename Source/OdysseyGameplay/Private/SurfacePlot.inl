@@ -16,7 +16,7 @@ auto Draw=[&](float X,float Y,const FString& Word,const FSlateFontInfo& Face,FLi
 auto PathLine=[&](FVector2f A,FVector2f B,FLinearColor Tint,float Weight=1.f)
 {
     TArray<FVector2f> Pts{A,B};
-    FSlateDrawElement::MakeLines(Out,L+2,G.ToPaintGeometry(),Pts,ESlateDrawEffect::None,Tint,true,Weight);
+    FSlateDrawElement::MakeLines(Out,L+(Ops->Region.Active?3:2),G.ToPaintGeometry(),Pts,ESlateDrawEffect::None,Tint,true,Weight);
 };
 auto Halo=[&](FVector2f A,float R,FLinearColor Tint,float Weight=1.f)
 {
@@ -48,7 +48,8 @@ for(int I=0;I<5;++I)
 if(!Building)
 {
     Draw(.046,.248,Ops->bCrewReady?Ops->Objective():TEXT("Waiting for crew check-in"),Body,White,.61);
-    Tile(.048,.32,.613,.445,{.012,.037,.052,1},1);
+    if(Ops->Region.Active)Tile(.048,.32,.613,.445,{.024,.072,.085,1},0);
+    else Tile(.048,.32,.613,.445,{.012,.037,.052,1},1);
     if(Ops->Region.Active)
     {
 #include "PlanetChart.inl"

@@ -5,6 +5,12 @@ UStaticMeshComponent* AOdysseySurfaceOperations::NewPiece(FString Model,FVector 
     C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     C->SetCanEverAffectNavigation(false);
     C->SetStaticMesh(AOdysseyMule::Asset(Model));
+    if(Region.Active && (Model==TEXT("LavaFlow") || Model==TEXT("Escarpment")))
+    {
+        const TCHAR* Rock=Model==TEXT("LavaFlow")?TEXT("/Game/Region01/Environment/MI_R01_Flow.MI_R01_Flow")
+            :TEXT("/Game/Region01/Environment/MI_R01_Ridge.MI_R01_Ridge");
+        C->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,Rock));
+    }
     C->SetRelativeTransform(FTransform(Rot,At,Scale));
     C->SetCullDistance(23000);
     C->RegisterComponent();
