@@ -1,4 +1,5 @@
 #include "OdysseySurfaceComplex.h"
+#include "OdysseySurfaceOperations.h"
 #include "OdysseyExplorer.h"
 
 #include "Components/BoxComponent.h"
@@ -98,6 +99,9 @@ void AOdysseySurfaceComplex::Build()
 	Slab(TEXT("Ground"), FVector(G.X - 10000.0 + 2005000.0, 0, -75), FVector(4010000, 4000000, 100), Regolith);
 	// --- apron, taxiway to the pad, runway (tops at z = 0, flush with the hangar floor) -------------
 	Slab(TEXT("Apron"), FVector(G.X + 6000.0, 0, -12.5), FVector(12000, 12000, 25), Concrete);
+	const bool bField=AOdysseySurfaceOperations::Enabled(W);
+	const FVector Field=AOdysseySurfaceOperations::Datum();
+	if (bField) Slab(TEXT("OperationsApron"),Field+FVector(4900,0,-30),FVector(15000,6700,60),Concrete);
 	RunwayStart = FVector(G.X + 12000.0, 0, 0);
 	RunwayEnd = RunwayStart + FVector(RunwayLen, 0, 0);
 	Slab(TEXT("Runway"), FVector(RunwayStart.X + RunwayLen * 0.5, 0, -12.5), FVector(RunwayLen, 3000, 25), Asphalt);
@@ -226,11 +230,11 @@ void AOdysseySurfaceComplex::Build()
 	// --- vehicles (spawned on the ground at ride height; physics settles them) ---------------------
 	auto Ride = [](const UClass* C) { return C->GetDefaultObject<AOdysseyVehicleBase>()->Definition->RideHeightCm + 5.f; };
 	P.Name = FName(*FString::Printf(TEXT("ODYSSEY_Nomad_G%d"), AOdysseyNomad::GenerationFor(W)));
-	W->SpawnActor<AOdysseyNomad>(G + FVector(3000, -5150, Ride(AOdysseyNomad::StaticClass())), FRotator::ZeroRotator, P);
+	W->SpawnActor<AOdysseyNomad>((bField ? Field+FVector(1300,0,0) : G+FVector(3000, -5150,0))+FVector(0,0,Ride(AOdysseyNomad::StaticClass())), FRotator::ZeroRotator, P);
 	P.Name = TEXT("ODYSSEY_Mantis_G1");
-	W->SpawnActor<AOdysseyMantis>(G + FVector(3000, -6650, Ride(AOdysseyMantis::StaticClass())), FRotator::ZeroRotator, P);
+	W->SpawnActor<AOdysseyMantis>((bField ? Field+FVector(0,1600,0) : G+FVector(3000, -6650,0))+FVector(0,0,Ride(AOdysseyMantis::StaticClass())), FRotator::ZeroRotator, P);
 	P.Name = TEXT("ODYSSEY_Spider_G1");
-	W->SpawnActor<AOdysseySpider>(G + FVector(4650, -3800, Ride(AOdysseySpider::StaticClass())), FRotator::ZeroRotator, P);
+	W->SpawnActor<AOdysseySpider>((bField ? Field+FVector(2500,0,0) : G+FVector(4650, -3800,0))+FVector(0,0,Ride(AOdysseySpider::StaticClass())), FRotator::ZeroRotator, P);
 	P.Name = TEXT("Rover_Pathfinder");
 	Rover = W->SpawnActor<AOdysseyRover>(G + FVector(3000, -3500, Ride(AOdysseyRover::StaticClass())), FRotator(0, 0, 0), P);
 	P.Name = TEXT("Aircraft_Skylark");

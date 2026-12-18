@@ -1,4 +1,5 @@
 #include "OdysseySpider.h"
+#include "OdysseySurfaceOperations.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -317,7 +318,9 @@ void AOdysseySpider::Scan(float Demand)
     bBlocked=false;
     TraceAt(GetActorLocation(),BodyFloor);
     // Low-rate forward depth map, independent of the contact loop.
-    if(IsOccupied() && GetWorld()->GetTimeSeconds()>=NextSurvey)
+    const auto* OpsState=AOdysseySurfaceOperations::Get(this);
+    if((IsOccupied() || GetControlAuthority()==EOdysseyControlAuthority::Autopilot) &&
+       (!OpsState || OpsState->Fleet[2].Wear[2]<2) && GetWorld()->GetTimeSeconds()>=NextSurvey)
     {
         NextSurvey=GetWorld()->GetTimeSeconds()+.20;
         const FRotator Bearing(0,GetActorRotation().Yaw,0);
@@ -420,7 +423,9 @@ void AOdysseySpider::Support(float H)
     const bool Access=bDoor || Door>0;
     const float Request=Access?70.f:Profile==Terrain::Crawl?151.f:Profile==Terrain::Step?139.f:
         Profile==Terrain::Bridge?123.f:Height==0?70.f:Height==2?151.f:114.f;
-    Ride=FMath::FInterpConstantTo(Ride,Request,H,52.f);
+    auto* Field=AOdysseySurfaceOperations::Get(this);
+    const float LimitCm=Field?151.f-23.f*Field->Fleet[2].Wear[6]:151.f;
+    Ride=FMath::FInterpConstantTo(Ride,FMath::Min(LimitCm,Request),H,52.f);
     Track=FMath::FInterpConstantTo(Track,Profile==Terrain::Drive?303.f:Profile==Terrain::Crawl?322.f:Profile==Terrain::Bridge?305.f:308.f,H,22.f);
     Axle=FMath::FInterpConstantTo(Axle,Profile==Terrain::Bridge?239.f:237.f,H,16.f);
     double G[4],Mean=0;
@@ -463,7 +468,7 @@ void AOdysseySpider::ComputeForces(float H,const FOdysseyVehicleControls& C,FOdy
     if(NextProbe<=0)
     {
         Scan(C.Forward);
-        NextProbe=IsOccupied()?(Speed>.25f?.012f:.032f):.23f;
+        NextProbe=(IsOccupied() || GetControlAuthority()==EOdysseyControlAuthority::Autopilot)?(Speed>.25f?.012f:.032f):.23f;
     }
     if(Moving<0)
         for(auto& L:Legs)L.Offset=FMath::Max(0.,L.Offset-85.*Speed*H);
@@ -573,7 +578,7 @@ void AOdysseySpider::UpdateVisuals(float Dt)
     Parts.FindChecked(TEXT("Throttle"))->SetRelativeRotation(FRotator(-13.f*Applied.Forward,0,0).Quaternion()*Grip);
     for(int I=0;I<Lamps.Num();++I)
         Lamps[I]->SetVisibility(I==7?Door>.01f:I==6?(bLights || bDoor):bLights || (I>=8 && IsOccupied() && Profile>=Terrain::Crawl));
-    if(!IsOccupied() && !bDoor && Door==0 && Dt>0 && Contacts==4 && FMath::Abs(GetActorLocation().Z-SupportZ)<.1 &&
+    if(!IsOccupied() && GetControlAuthority()!=EOdysseyControlAuthority::Autopilot && !bDoor && Door==0 && Dt>0 && Contacts==4 && FMath::Abs(GetActorLocation().Z-SupportZ)<.1 &&
        FMath::Abs(VerticalRate)<.1 && !bTipped)return;
     int Count=0;
     float Sum=0;

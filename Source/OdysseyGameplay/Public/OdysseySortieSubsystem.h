@@ -27,6 +27,7 @@ class ODYSSEYGAMEPLAY_API UOdysseySortieSubsystem : public UTickableWorldSubsyst
 	GENERATED_BODY()
 
 public:
+	TWeakObjectPtr<class AOdysseySurfaceOperations> Operations;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UOdysseySortieSubsystem, STATGROUP_Tickables); }
 	virtual bool IsTickable() const override { return !IsTemplate(); }

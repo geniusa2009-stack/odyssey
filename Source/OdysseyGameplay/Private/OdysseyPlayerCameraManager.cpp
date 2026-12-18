@@ -1,4 +1,5 @@
 #include "OdysseyPlayerCameraManager.h"
+#include "OdysseySurfaceOperations.h"
 #include "OdysseyExplorer.h"
 #include "OdysseyNomad.h"
 #include "OdysseyMantis.h"
@@ -452,6 +453,24 @@ void AOdysseyPlayerCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float De
 		View.PostProcessSettings.bOverride_AutoExposureBias = true;
 		View.PostProcessSettings.AutoExposureBias = 0.f;
 		View.PostProcessBlendWeight = 1.f;
+	}
+	if(auto* Ops=AOdysseySurfaceOperations::Get(this);Ops && Ops->bStarted)
+	{
+		if(Ops->bQA && Ops->CaptureView)
+		{
+			View.Location=Ops->WorldPoint(Ops->Eye);
+			View.Rotation=(Ops->Look-Ops->Eye).Rotation();
+			View.FOV=Ops->Lens;
+			View.PostProcessSettings.bOverride_AutoExposureBias=true;
+			View.PostProcessSettings.AutoExposureBias=0;
+			View.PostProcessBlendWeight=1;
+		}
+		else if(Ops->bPanel && Ops->bPreview)
+		{
+			View.Location=Ops->WorldPoint(Ops->Candidate+FVector(-840,-925,836));
+			View.Rotation=(Ops->WorldPoint(Ops->Candidate+FVector(180,-196,132))-View.Location).Rotation();
+			View.FOV=60;
+		}
 	}
 	OutVT.POV = View;
 	LastView = View;

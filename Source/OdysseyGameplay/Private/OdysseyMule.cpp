@@ -43,6 +43,8 @@ void AOdysseyMule::BeginPlay()
     };
     Add(TEXT("Keel"),TEXT("Keel"),{0,0,0});
     for(const TCHAR* Key:{TEXT("Turntable"),TEXT("Boom"),TEXT("Reach"),TEXT("Grapple")})Add(Key,Key,{183.5,0,63.6});
+    // Sliding inner beam stays captive in the elbow section throughout deployment.
+    Add(TEXT("Slide"),TEXT("Reach"),{183.5,0,63.6})->SetRelativeScale3D({1,.52,.54});
     for(int I=0;I<6;++I)
     {
         const FString S=FString::FromInt(I);
@@ -81,7 +83,7 @@ bool AOdysseyMule::HandleLoad(int I,bool Pickup,FVector WorldPoint,ESurfaceCargo
 {
     if(I<0 || I>1 || Busy() || bLockFault || !bParkingBrake || GetSpeedMs()>.07 || Pickup==Loads[I].Locked || Id.IsNone())return false;
     const FVector Goal=GetActorTransform().InverseTransformPosition(WorldPoint);
-    if((Goal-FVector(183.5,0,134.5)).Size2D()>465 || Goal.Z<-120 || Goal.Z>20 || FMath::Abs(Goal.Y)<260)return false;
+    if((Goal-FVector(183.5,0,134.5)).Size2D()>723 || Goal.Z<-120 || Goal.Z>20 || FMath::Abs(Goal.Y)<260)return false;
     EndSite=Goal; Working=I;Clock=0;bCollect=Pickup;
     if(Pickup)Prepare(I,Type,Id);
     else Loads[I].Locked=false;
@@ -96,18 +98,23 @@ void AOdysseyMule::ClearDelivery(int I)
 void AOdysseyMule::Rig(const FVector& Tip)
 {
     const FVector Root(183.5,0,134.5),Delta=Tip-Root,Across=Delta.GetSafeNormal2D();
-    const double R=FMath::Clamp(Delta.Size(),16.,554.99);
-    const double Beta=FMath::Atan2(Delta.Z,Delta.Size2D())+FMath::Acos((R*R+285.*285-270.*270)/(570.*R));
+    const double R=FMath::Clamp(Delta.Size(),16.,792.);
+    const double Slide=FMath::Clamp(R-536.,0.,243.);
+    const double ReachLength=270.+Slide;
+    const double Beta=FMath::Atan2(Delta.Z,Delta.Size2D())+FMath::Acos((R*R+285.*285-ReachLength*ReachLength)/(570.*R));
     const FVector Elbow=Root+285.*(Across*FMath::Cos(Beta)+FVector::UpVector*FMath::Sin(Beta));
     auto Q=[&](FVector Vector){return FRotationMatrix::MakeFromXY(Vector,FVector::CrossProduct(FVector::UpVector,Across)).ToQuat();};
     Hardware(TEXT("Turntable"))->SetRelativeRotation(Across.Rotation());
     Hardware(TEXT("Boom"))->SetRelativeLocationAndRotation(Root,Q(Elbow-Root));
     Hardware(TEXT("Reach"))->SetRelativeLocationAndRotation(Elbow,Q(Tip-Elbow));
+    auto* Extension=Hardware(TEXT("Slide"));
+    Extension->SetVisibility(Slide>1.);
+    Extension->SetRelativeLocationAndRotation(Elbow+(Tip-Elbow).GetSafeNormal()*Slide,Q(Tip-Elbow));
     Hardware(TEXT("Grapple"))->SetRelativeLocation(Tip-FVector(0,0,29.6));
 }
 void AOdysseyMule::UpdateVisuals(float Dt)
 {
-    if(Gear.Num()!=21)return;
+    if(Gear.Num()!=22)return;
     Spin=FMath::Fmod(Spin+Dt*float(FVector::DotProduct(Velocity,GetActorForwardVector())*.01)/.77f,2*UE_PI);
     for(int I=0;I<6;++I)
     {

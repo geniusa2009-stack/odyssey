@@ -1,4 +1,7 @@
 #include "OdysseyGameMode.h"
+#include "OdysseySurfaceOperations.h"
+#include "OdysseyAvatarComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 #include "Blueprint/UserWidget.h"
 #include "Components/InputComponent.h"
@@ -46,6 +49,28 @@ void AOdysseyGameMode::BeginPlay()
 	Super::BeginPlay();
 	// the outdoor vehicle complex east of the hangar (rover, aircraft, lander, drone, consoles)
 	AOdysseySurfaceComplex::SpawnIfWanted(GetWorld());
+	if (AOdysseySurfaceOperations::Enabled(GetWorld()))
+	{
+		auto* Ops=GetWorld()->SpawnActor<AOdysseySurfaceOperations>(AOdysseySurfaceOperations::Datum(),FRotator::ZeroRotator);
+		Ops->Staff=[this](int I,FVector Point)->ACharacter*
+		{
+			FActorSpawnParameters Options;
+			Options.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			auto* Body=GetWorld()->SpawnActor<AOdysseyPlayerCharacter>(Point,FRotator::ZeroRotator,Options);
+			if (!Body) return nullptr;
+			Body->GetCharacterMovement()->bRunPhysicsWithNoController=true;
+			Body->SpawnDefaultController();
+			Body->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+			Body->Avatar->SelectCrew(I+1);
+			Body->Avatar->Wear(I==0?EOdysseyOutfit::Flight:EOdysseyOutfit::Field,EOdysseyHelmet::Open);
+			Body->Avatar->UpdateLocalView(false);
+			return Body;
+		};
+		Ops->Reach=[](ACharacter* Body,FVector Target)
+		{
+			if (auto* Avatar=Body->FindComponentByClass<UOdysseyAvatarComponent>()) Avatar->ReachFor(Target);
+		};
+	}
 	if (UOdysseyBackendSubsystem* B = UOdysseyBackendSubsystem::Get(this))
 	{
 		B->OnSessionReady.AddDynamic(this, &AOdysseyGameMode::HandleSessionReady);
@@ -291,7 +316,7 @@ void AOdysseyPlayerController::BeginPlay()
 	{
 		InputRouter->SetInputEnabled(false);  // the validation tour drives the camera itself
 	}
-	if (UOdysseySaveSubsystem* Saves = UOdysseySaveSubsystem::Get(this); Saves && TourStep < 0)
+	if (UOdysseySaveSubsystem* Saves = UOdysseySaveSubsystem::Get(this); Saves && TourStep < 0 && !FParse::Param(FCommandLine::Get(),TEXT("OpsQA")))
 	{
 		Saves->SetLocation(TEXT("earth_command"));
 		Saves->RecordDiscovery(TEXT("earth_command.station"));
@@ -303,7 +328,7 @@ void AOdysseyPlayerController::BeginPlay()
 		if (HUD)
 		{
 			HUD->AddToViewport(0);
-			if (TourStep >= 0)
+			if (TourStep >= 0 || AOdysseySurfaceOperations::Enabled(GetWorld()))
 			{
 				HUD->SetVisibility(ESlateVisibility::Collapsed);
 			}

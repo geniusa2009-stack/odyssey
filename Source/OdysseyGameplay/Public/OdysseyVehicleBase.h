@@ -57,6 +57,7 @@ UCLASS(Abstract)
 class ODYSSEYGAMEPLAY_API AOdysseyVehicleBase : public APawn, public IOdysseyControllable, public IOdysseyInteractable
 {
 	GENERATED_BODY()
+	friend class AOdysseySurfaceOperations;
 
 public:
 	AOdysseyVehicleBase();

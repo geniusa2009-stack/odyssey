@@ -1,4 +1,5 @@
 #include "OdysseyInputRouter.h"
+#include "OdysseySurfaceOperations.h"
 
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -331,6 +332,11 @@ void UOdysseyInputRouter::RouteFrame(float Dt)
 	FVector2D CameraLook = FVector2D::ZeroVector;
 	BuildFrame(Raw, Dt, Frame, CameraLook);
 	Frame.Source = ActiveSource;
+	if(auto* Ops=AOdysseySurfaceOperations::Get(this);Ops && Ops->bPanel)
+	{
+		C->HandleControlFrame(FOdysseyControlFrame(),Dt);
+		return;
+	}
 	C->HandleControlFrame(Frame, Dt);
 	if (!CameraLook.IsNearlyZero())
 	{
@@ -510,6 +516,7 @@ bool UOdysseyInputRouter::EnterOrExit()
 
 bool UOdysseyInputRouter::DispatchAction(EOdysseyControlAction Action)
 {
+	if(auto* Ops=AOdysseySurfaceOperations::Get(this);Ops && Ops->Handle(Action))return true;
 	++DispatchedActions;
 	IOdysseyControllable* C = Controllable();
 	switch (Action)
@@ -705,6 +712,8 @@ void UOdysseyInputRouter::BuildTouchLayout()
 	}
 	// keep owner buttons (the station's ORBIT) that the router does not manage
 	Bs.Add(Btn(TEXT("orbit"), TEXT("ORBIT"), TR, FVector2f(-0.06f, 0.07f), 0.045f));
+	if(AOdysseySurfaceOperations::Get(this))
+		Bs.Add(Btn(TEXT("ops"),TEXT("OPS"),TR,FVector2f(-.39f,.07f),.052f));
 	W->SetButtons(Bs);
 	W->SetStickEnabled(bLeft);
 	W->SetRightStickEnabled(bRight);
@@ -745,6 +754,7 @@ void UOdysseyInputRouter::UpdateTouchState()
 
 void UOdysseyInputRouter::HandleTouchButton(FName Id)
 {
+	if(Id==TEXT("ops"))if(auto* Ops=AOdysseySurfaceOperations::Get(this)){Ops->Toggle(true);return;}
 	RouterAction Action;
 	if (TouchAction(Id, Action))
 	{

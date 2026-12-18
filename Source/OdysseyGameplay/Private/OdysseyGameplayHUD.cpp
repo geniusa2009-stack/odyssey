@@ -1,5 +1,7 @@
 #include "OdysseyGameplayHUD.h"
+#include "OdysseySurfaceOperations.h"
 #include "OdysseySpider.h"
+#include "GameFramework/Character.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Fonts/FontMeasure.h"
@@ -165,6 +167,16 @@ int32 UOdysseyGameplayHUD::NativePaint(const FPaintArgs& Args, const FGeometry& 
 	const FSlateFontInfo Mono = FCoreStyle::GetDefaultFontStyle("Mono", FMath::Max(9.f, S * 0.015f));
 	const bool bVehicle = Data.Context != EOdysseyControlContext::None && Data.Context != EOdysseyControlContext::Character;
 
+	if (auto* Ops=AOdysseySurfaceOperations::Get(this); Ops && Ops->bStarted)
+	{
+		if (Ops->HideInstruments) return L;
+		if (Ops->bPanel)
+		{
+#include "SurfacePlot.inl"
+			return L+10;
+		}
+		Text(Out,L+1,G,{M,S*.15f},TEXT("TAB    /    SURFACE OPS"),Small,Ion);
+	}
 	// objective (top right)
 	if (!Objective.IsEmpty())
 	{

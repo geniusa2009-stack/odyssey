@@ -1,4 +1,5 @@
 #include "OdysseyVehicleBase.h"
+#include "OdysseySurfaceOperations.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -213,6 +214,11 @@ void AOdysseyVehicleBase::SimulateStep(float H)
 		Applied.Clear();
 		Applied.Brake = 1.f;
 		break;
+	}
+	if (auto* Ops = AOdysseySurfaceOperations::Get(this))
+	{
+		Ops->Auto(this, Applied);
+		Ops->Filter(this, Applied);
 	}
 	if (Power == EOdysseyPowerState::Disabled)
 	{
@@ -584,6 +590,7 @@ bool AOdysseyVehicleBase::SetControlMode(EOdysseyControlAuthority Mode)
 
 void AOdysseyVehicleBase::ApplyDamage(float Severity, const FString& Why)
 {
+	if (auto* Ops = AOdysseySurfaceOperations::Get(this)) Ops->Impact(this, Severity);
 	++DamageEvents;
 	LastDamageReason = Why;
 	FOdysseyGameplayFeedback::Fire(this, EOdysseyFeedback::Warning, 1.f);

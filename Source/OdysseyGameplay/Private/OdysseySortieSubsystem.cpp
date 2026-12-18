@@ -1,4 +1,5 @@
 #include "OdysseySortieSubsystem.h"
+#include "OdysseySurfaceOperations.h"
 
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -11,6 +12,7 @@
 
 void UOdysseySortieSubsystem::Tick(float Dt)
 {
+	if (Operations.IsValid()) return;
 	Accum += Dt;
 	if (Accum < 0.25f)
 	{
@@ -76,6 +78,7 @@ void UOdysseySortieSubsystem::Tick(float Dt)
 
 FString UOdysseySortieSubsystem::GetObjectiveText() const
 {
+	if (Operations.IsValid()) return Operations->Objective();
 	if (!Complex.IsValid())
 	{
 		return FString();
