@@ -1,0 +1,35 @@
+{
+  "diff.jpg": {
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/moon_dusted_01/moon_dusted_01_diff_1k.jpg",
+    "bytes": 582184,
+    "sha256": "c40fe0016c518bc260cd64aec82cf4feaaf578bf0308b81cd069a033e369dcf2",
+    "acquired": "2026-12-18"
+  },
+  "nor_dx.jpg": {
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/moon_dusted_01/moon_dusted_01_nor_dx_1k.jpg",
+    "bytes": 1190048,
+    "sha256": "f44d66e436a172f874fabdbbe7bcc608fbaaa999bc81c49925d0ab8b2999d374",
+    "acquired": "2026-12-18"
+  },
+  "rough.jpg": {
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/moon_dusted_01/moon_dusted_01_rough_1k.jpg",
+    "bytes": 286342,
+    "sha256": "f5ebfc37dca060c9c4ca3c3031ab562e419da9ea7a81dbda5011e36885b5ffb0",
+    "acquired": "2026-12-18"
+  },
+  "dem.tif": {
+    "source": "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_4_uint.tif",
+    "bytes": 91517,
+    "sha256": "a7ec253f05346679cb145d55c5b08cc462a046db2a02bcb544ee377c81e89b82",
+    "acquired": "2026-12-18",
+    "returned": "JPEG 1280x640, visual relief only",
+    "duplicate_request_bytes": 91517,
+    "duplicate_url": "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_4_uint.tif?download=1"
+  },
+  "wind.ogg": {
+    "source": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Howling_wind.ogg",
+    "bytes": 1112243,
+    "sha256": "cc585200603027ca808ab68ab4b381d1a828c55d58f010222f5ff687929d084d",
+    "acquired": "2026-12-18"
+  }
+}

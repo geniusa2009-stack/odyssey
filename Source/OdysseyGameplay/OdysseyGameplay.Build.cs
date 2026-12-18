@@ -13,7 +13,8 @@ public class OdysseyGameplay : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		CppStandard = CppStandardVersion.Cpp20;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "DeveloperSettings", "OdysseyCore" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "ApplicationCore", "OdysseyUI", "OdysseyAccount", "OdysseyWorld" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "ApplicationCore", "OdysseyUI", "OdysseyAccount", "OdysseyWorld", "PCG", "Niagara" });
+		if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new string[] { "NiagaraEditor", "AssetRegistry", "UnrealEd" });
 		if (Target.Platform == UnrealTargetPlatform.Android)
 		{
 			// Runtime CAMERA permission (camera-motion control is opt-in) + JNI bridge to the
