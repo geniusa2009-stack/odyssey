@@ -318,9 +318,10 @@ void AOdysseySpider::Scan(float Demand)
     bBlocked=false;
     TraceAt(GetActorLocation(),BodyFloor);
     // Low-rate forward depth map, independent of the contact loop.
-    const auto* OpsState=AOdysseySurfaceOperations::Get(this);
+    auto* OpsState=AOdysseySurfaceOperations::Get(this);
+    const auto* Condition=OpsState?OpsState->Find(this):nullptr;
     if((IsOccupied() || GetControlAuthority()==EOdysseyControlAuthority::Autopilot) &&
-       (!OpsState || OpsState->Fleet[2].Wear[2]<2) && GetWorld()->GetTimeSeconds()>=NextSurvey)
+       (!Condition || Condition->Wear[2]<2) && GetWorld()->GetTimeSeconds()>=NextSurvey)
     {
         NextSurvey=GetWorld()->GetTimeSeconds()+.20;
         const FRotator Bearing(0,GetActorRotation().Yaw,0);
@@ -424,7 +425,8 @@ void AOdysseySpider::Support(float H)
     const float Request=Access?70.f:Profile==Terrain::Crawl?151.f:Profile==Terrain::Step?139.f:
         Profile==Terrain::Bridge?123.f:Height==0?70.f:Height==2?151.f:114.f;
     auto* Field=AOdysseySurfaceOperations::Get(this);
-    const float LimitCm=Field?151.f-23.f*Field->Fleet[2].Wear[6]:151.f;
+    const auto* Condition=Field?Field->Find(this):nullptr;
+    const float LimitCm=Condition?151.f-23.f*Condition->Wear[6]:151.f;
     Ride=FMath::FInterpConstantTo(Ride,FMath::Min(LimitCm,Request),H,52.f);
     Track=FMath::FInterpConstantTo(Track,Profile==Terrain::Drive?303.f:Profile==Terrain::Crawl?322.f:Profile==Terrain::Bridge?305.f:308.f,H,22.f);
     Axle=FMath::FInterpConstantTo(Axle,Profile==Terrain::Bridge?239.f:237.f,H,16.f);

@@ -281,3 +281,68 @@ def station(lod,pieces):
                 faces.append((k-sides,q-sides,q,k))
     faces.extend([tuple(range(sides)),tuple(range(3*sides,4*sides))])
     p.solid(pts,faces,D)
+
+    # Rail-compatible field maintenance cases. Same bolt pattern and pivot frame as
+    # the original geology cassette on each chassis, with clearance for the roof slide.
+    for scout in (False,True):
+        p=start('SpiderFieldKit' if scout else 'NomadFieldKit')
+        y,z=(-1.563,1.075+.71) if scout else (-.137,.024)
+        box((0,y,z),(2.01,.422,1.307),G,.074)
+        for s in [-1,1]:
+            box((s*.947,y-.16,z),(.129,.28,1.311),T,.033)
+            box((s*.937,y-.312,z+.287),(.081,.035,.307),O,.008)
+            box((s*.937,y-.312,z-.368),(.082,.035,.131),L,.008)
+            for j in range(3):
+                h=z+.375-j*.399
+                box((s*.431,y-.226,h),(.809,.159,.362),P if j else W,.032)
+                box((s*.431,y-.312,h+.041),(.455,.023,.116),D,.015)
+                box((s*.431,y-.329,h+.056),(.361,.021,.043),T,.008)
+                box((s*.72,y-.315,h),(.061,.037,.198),O,.01)
+                if fine and not j:
+                    p.label('F I E L D    /    0'+str(1 if s<0 else 2),(s*.431,y-.31,h-.081),X,Z,.052,G)
+        if scout:
+            box((0,y,z+.743),(1.936,.445,.148),T,.022)
+            box((0,y,z+.836),(1.299,.396,.068),D,.012)
+            for s in [-1,1]:
+                for a in [-.151,.151]:p.rod((s*.515,y+a,z+.863),(s*.515,y+a,z+.91),.051,O,n)
+
+    # Fractured lava walls. Repeatable strata and fissures share their silhouette across LODs.
+    p=start('LavaFlow')
+    seg=(51,35,19,12)[lod]
+    rings=(23,16,9,6)[lod]
+    pts=[];faces=[]
+    for j in range(rings+1):
+        v=j/rings
+        for i in range(seg):
+            a=2*pi*i/seg
+            q=a+.04*sin(a*9+v*7)+.017*cos(a*13-v*17)
+            h=-.52+1.04*v+.028*sin(q*3-v)+.018*sin(q*11+v*8)
+            r=.483-.29*abs(v-.45)**2+.036*sin(5*q)+.027*sin(11*q-3*v)
+            r+=.018*sin(8*v*pi+sin(q*2))-.038*abs(cos(15*q+v))**10+.012*cos(29*q-21*v)
+            pts.append((cos(q)*r+.067*h,sin(q)*r,h))
+            if j:
+                a0=(j-1)*seg+i;b0=(j-1)*seg+(i+1)%seg
+                faces.extend([(a0,b0,a0+seg),(b0,b0+seg,a0+seg)])
+    faces.extend([tuple(reversed(range(seg))),tuple(range(rings*seg,(rings+1)*seg))])
+    p.solid(pts,faces,D,True)
+
+    # Four-sided terrain patch with falling skirts to overlap adjacent foothills.
+    p=start('Escarpment')
+    count=(111,77,44,24)[lod]
+    pts=[];faces=[]
+    for j in range(count+1):
+        y=j/count-.5
+        for i in range(count+1):
+            x=i/count-.5
+            a=x+.044*sin(13*y+4*x)+.023*sin(26*x-18*y)
+            b=y+.039*cos(x*11+y*3)-.015*sin(y*23+x*15)
+            z=0
+            for k in range(6):
+                freq=2**k
+                z+=(.89-abs(cos(8*a*freq+sin(b*7*freq))*sin(6*b*freq+a*3*freq)))*.43/(freq**.89)
+            t=max(0,1-4*x*x)*max(0,1-4*y*y)
+            pts.append((x,y,.92*t*(z+.19)-.073))
+            if i and j:
+                k=j*(count+1)+i
+                faces.extend([(k-count-2,k-count-1,k-1),(k-1,k-count-1,k)])
+    p.solid(pts,faces,D,True)

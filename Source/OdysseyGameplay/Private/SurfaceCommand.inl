@@ -1,6 +1,6 @@
 void AOdysseySurfaceOperations::Toggle(bool Show)
 {
-    bPanel=Show;
+    bPanel=Show;bWatching=false;
     if(!Show && bPreview)Cancel();
     auto* PC=Controller();
     if(!PC)return;
@@ -15,7 +15,7 @@ void AOdysseySurfaceOperations::Toggle(bool Show)
 }
 bool AOdysseySurfaceOperations::Handle(EOdysseyControlAction Action)
 {
-    if(bPanel)return true;
+    if(bPanel || bWatching)return true;
     if(Action==EOdysseyControlAction::Interact && OnFoot())
     {
         if(Nearby({0,-1370,0},322)){Tab=0;Toggle(true);return true;}
@@ -46,6 +46,7 @@ TArray<FString> AOdysseySurfaceOperations::Menu() const
             Items.Add(TEXT("Cargo and modules"));
             Items.Add(TEXT("Service diagnostics"));
             Items.Add(TEXT("Recall mission"));
+            Items.Add(TEXT("Watch operation"));
         }
     }
     if(Tab==1)
@@ -101,6 +102,11 @@ void AOdysseySurfaceOperations::Choose(int Row)
         else if(Row==1)Convoy(!bPaused);
         else if(Row==2)Convoy(false,true);
         else if(Row<7)Page(Row-2);
+        else if(Row==8)
+        {
+            Selected=Step>=6 && Step<=9?2:Step==4 || Step==12?0:1;
+            if(OnFoot()){Toggle(false);bWatching=true;}else Ok=false;
+        }
         else
         {
             auto& J=Jobs[ActiveJob];J.Status=EJobStatus::Failed;
@@ -159,8 +165,14 @@ void AOdysseySurfaceOperations::Choose(int Row)
             {
                 auto& L=Carrier()->Load(I);
                 if(!L.Locked)continue;
-                Ok=Carrier()->HandleLoad(I,false,Carrier()->GroundTarget(I),L.Type,L.Id);
-                if(Ok && L.Type==ESurfaceCargo::Repair)Supply+=2;
+                const auto UnloadAt=Carrier()->GroundTarget(I);
+                if(Pallets[I]->IsVisible() && FieldOps::Close(UnloadAt,Pallets[I]->GetComponentLocation(),242))
+                {
+                    if(!FieldOps::Close(Local(Carrier()),{},155))continue;
+                    Pallets[I]->SetVisibility(false);
+                }
+                Ok=Carrier()->HandleLoad(I,false,UnloadAt,L.Type,L.Id);
+                if(Ok && L.Type==ESurfaceCargo::Repair)Restock[I]=-1;
             }
         }
         if(Row==8)Ok=Scan();

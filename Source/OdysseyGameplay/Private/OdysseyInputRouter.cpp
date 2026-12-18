@@ -332,7 +332,7 @@ void UOdysseyInputRouter::RouteFrame(float Dt)
 	FVector2D CameraLook = FVector2D::ZeroVector;
 	BuildFrame(Raw, Dt, Frame, CameraLook);
 	Frame.Source = ActiveSource;
-	if(auto* Ops=AOdysseySurfaceOperations::Get(this);Ops && Ops->bPanel)
+	if(auto* Ops=AOdysseySurfaceOperations::Get(this);Ops && (Ops->bPanel || Ops->bWatching))
 	{
 		C->HandleControlFrame(FOdysseyControlFrame(),Dt);
 		return;

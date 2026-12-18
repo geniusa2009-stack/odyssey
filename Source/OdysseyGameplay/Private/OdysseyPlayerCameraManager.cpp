@@ -456,6 +456,12 @@ void AOdysseyPlayerCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float De
 	}
 	if(auto* Ops=AOdysseySurfaceOperations::Get(this);Ops && Ops->bStarted)
 	{
+		if(GetWorld()->GetFeatureLevel()>ERHIFeatureLevel::ES3_1)
+		{
+			View.PostProcessSettings.bOverride_AutoExposureBias=true;
+			View.PostProcessSettings.AutoExposureBias=0;
+			View.PostProcessBlendWeight=1;
+		}
 		if(Ops->bQA && Ops->CaptureView)
 		{
 			View.Location=Ops->WorldPoint(Ops->Eye);
@@ -464,6 +470,20 @@ void AOdysseyPlayerCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float De
 			View.PostProcessSettings.bOverride_AutoExposureBias=true;
 			View.PostProcessSettings.AutoExposureBias=0;
 			View.PostProcessBlendWeight=1;
+		}
+		else if(Ops->bWatching && Ops->Fleet.IsValidIndex(Ops->Selected))
+		{
+			auto* Target=Ops->Fleet[Ops->Selected].Pawn;
+			const bool Tunnel=Ops->Selected==2 && Ops->Local(Target).X>6900;
+			const FVector Aim=Target->GetActorLocation()+FVector(0,0,96);
+			FVector From=Aim+Target->GetActorRotation().RotateVector(Tunnel?FVector(-938,0,145):FVector(970,-1220,615));
+			FCollisionQueryParams Query(SCENE_QUERY_STAT(OpsMonitor),false,Target);
+			FHitResult Block;
+			if(GetWorld()->SweepSingleByChannel(Block,Aim,From,FQuat::Identity,ECC_Camera,FCollisionShape::MakeSphere(18),Query))
+				From=Block.Location;
+			View.Location=From;
+			View.Rotation=(Aim-From).Rotation();
+			View.FOV=65;
 		}
 		else if(Ops->bPanel && Ops->bPreview)
 		{

@@ -66,6 +66,11 @@ void AOdysseyGameMode::BeginPlay()
 			Body->Avatar->UpdateLocalView(false);
 			return Body;
 		};
+		Ops->Ready=[](ACharacter* Body,int I)
+		{
+			auto* A=Body?Body->FindComponentByClass<UOdysseyAvatarComponent>():nullptr;
+			return A && A->HasCrewBody() && A->GetCrewNumber()==I+1;
+		};
 		Ops->Reach=[](ACharacter* Body,FVector Target)
 		{
 			if (auto* Avatar=Body->FindComponentByClass<UOdysseyAvatarComponent>()) Avatar->ReachFor(Target);

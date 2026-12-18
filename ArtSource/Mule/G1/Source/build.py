@@ -1,4 +1,4 @@
-"""Build SPIDER G1 only. Import the original Explorer seat, controls and palette."""
+"""Assemble MULE, ground modules and service kits with the Explorer material library."""
 import sys,json,bpy,math,hashlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -21,7 +21,7 @@ with bpy.data.libraries.load(str(lib),link=False) as (src,dest):
     dest.materials=list(src.materials)
 
 palette={m.name:m for m in dest.materials}
-# The curved windscreen uses two thin plies, each with a restrained anti-glare tint.
+# Match the family glass finish across instrument covers.
 bs=palette['Glass'].node_tree.nodes.get('Principled BSDF')
 bs.inputs['Base Color'].default_value=(.045,.118,.145,1)
 bs.inputs['Alpha'].default_value=.189
@@ -78,11 +78,15 @@ for lod in range(4):
             bm.to_mesh(ob.data)
             bm.free()
         if lod>=2 or (lod==1 and name!='Console'):mobile_finish.apply(ob.data,palette['MobileFinish'],coords)
+        if name in ('Escarpment','LavaFlow'):
+            for edge in ob.data.edges:edge.use_edge_sharp=False
+            for face in ob.data.polygons:face.use_smooth=True
         ob.data.update()
         ob.data.calc_loop_triangles()
         spec['parts'].setdefault(name,[]).append([len(ob.data.loop_triangles),len(ob.data.materials)])
         meshes[name]=ob
-        export_master.export_mesh(ob,name,lod,exchange,'SM_MU1_')
+        if '--landscape-only' not in sys.argv or name in ('Escarpment','LavaFlow'):
+            export_master.export_mesh(ob,name,lod,exchange,'SM_MU1_')
     for key,model,grp,position,yaw in assembled:
         o=meshes[model]
         if key!=model:

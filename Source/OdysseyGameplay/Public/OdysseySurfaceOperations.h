@@ -87,6 +87,7 @@ public:
     APlayerController* Controller() const;
     TFunction<ACharacter*(int,FVector)> Staff;
     TFunction<void(ACharacter*,FVector)> Reach;
+    TFunction<bool(ACharacter*,int)> Ready;
     TArray<FFieldVehicle> Fleet;
     TArray<FFieldBuilding> Buildings;
     TArray<FFieldCrew> Team;
@@ -106,6 +107,7 @@ public:
     FVector Eye=FVector::ZeroVector,Look=FVector::ZeroVector;
     float Lens=50;
     int LeaderIndex=0,Pattern=0,LoadType=1;
+    bool bWatching=false;
     bool bPanel=false,bPreview=false,bValid=false,bSnap=true,bStarted=false,bQA=false,bDirty=false;
     int Tab=0,RowIndex=0,Selected=0,Member=0,Module=1,Step=0,XP=0,ActiveJob=-1,Role=1;
     float Signal=1,OutputKW=0,DemandKW=0,StoreKWh=0,Orientation=0;
@@ -152,11 +154,11 @@ private:
     float Slow=0,Charge=0,Work=0;
     int Waiting=-1,SourceBay=-1,PayloadType[2]={1,6},Worker=-1,Seat=-1,SiteJob=-1;
     FVector PickupPoint=FVector::ZeroVector;
-    float Exposure=0;
+    float Restock[2]={0,0};
     int Slot(int Kind) const;
     void PrepareCave();
     void UpdateWork(float Dt);
-    bool bPointer=false,bLocked=false,bEngineer=false;
+    bool bPointer=false;
     void BuildField();
     void CrewTick(float Dt);
     void ConvoyTick(float Dt);

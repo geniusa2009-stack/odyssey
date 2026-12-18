@@ -110,7 +110,7 @@ void AOdysseySurfaceOperations::BeginPlay()
         V.Pawn=Pawn;V.Label=Label;V.LastFix=Local(Pawn);
         V.Warning=Lamp(V.LastFix,{1,.13,.025},0,245);
         V.Warning->AttachToComponent(Pawn->GetRootComponent(),FAttachmentTransformRules::KeepRelativeTransform);
-        V.Warning->SetRelativeLocation({54,-155,120});
+        V.Warning->SetRelativeLocation(Pawn->IsA<AOdysseySpider>()?FVector(-65,-271,135):FVector(54,-155,120));
     };
     Add(N,TEXT("NOMAD"));Add(U,TEXT("MULE"));Add(S,TEXT("SPIDER"));Add(M,TEXT("MANTIS"));
     W->GetSubsystem<UOdysseySortieSubsystem>()->Operations=this;
@@ -147,6 +147,11 @@ void AOdysseySurfaceOperations::Tick(float Dt)
     Slow+=Dt;
     if(Slow<.1f)return;
     const float Period=Slow;Slow=0;
+    if(!bCrewReady && Ready)
+    {
+        bCrewReady=Team.Num()==6;
+        for(int I=0;I<Team.Num();++I)bCrewReady&=Ready(Team[I].Body,I);
+    }
     Network(Period);ServiceTick(Period);MissionTick(Period);
     if(!bQA && Clock-LastSave>=8 && (bDirty || ActiveJob>=0))Save();
 }

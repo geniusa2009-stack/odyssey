@@ -9,6 +9,7 @@
 #include "OdysseySaveSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
@@ -40,7 +41,9 @@ struct FJourney
     bool Photo(FString Name,FVector Eye,FVector Aim,float Fov=52,bool UI=false)
     {
         if(!Shots || Images.Contains(Name))return false;
-        auto* O=Ops.Get();O->CaptureView=true;O->Eye=Eye;O->Look=Aim;O->Lens=Fov;O->HideInstruments=!UI;
+        auto* O=Ops.Get();
+        if(auto* Port=O->GetWorld()->GetGameViewport())Port->bDisableWorldRendering=false;
+        O->CaptureView=true;O->Eye=Eye;O->Look=Aim;O->Lens=Fov;O->HideInstruments=!UI;
         O->Toggle(UI);
         if(Wait==0){Wait=O->GetWorld()->GetTimeSeconds()+.32f;return true;}
         if(O->GetWorld()->GetTimeSeconds()<Wait)return true;
@@ -62,7 +65,10 @@ struct FJourney
             }
             return false;
         }
-        auto* O=Ops.Get();auto* M=O->Carrier();auto* S=O->Scout();auto* N=O->Lead();
+        auto* O=Ops.Get();
+        if(Shots && !FScreenshotRequest::IsScreenshotRequested() && Wait==0)
+            if(auto* Port=O->GetWorld()->GetGameViewport())Port->bDisableWorldRendering=true;
+        auto* M=O->Carrier();auto* S=O->Scout();auto* N=O->Lead();
         const auto Now=O->GetWorld()->GetTimeSeconds();
         const FVector U=O->Local(M),P=O->Local(S),A=O->Local(N);
         auto& Tech=O->Team[1];auto& Geo=O->Team[2];
@@ -79,11 +85,16 @@ struct FJourney
         if(Now-Since>95 || Now>440)return Fail(FString::Printf(TEXT("Stalled stage=%d step=%d %s"),Stage,O->Step,*O->Objective()));
         if(Stage==0)
         {
-            if(Photo(TEXT("01_Mule"),{1020,-858,346},{0,0,163},47))return false;
+            if(!O->bCrewReady)
+            {
+                if(Now-Since>38)return Fail(TEXT("Six crew identities did not finish loading"));
+                return false;
+            }
+            if(Photo(TEXT("01_Mule"),{882,-675,244},{0,0,181},53))return false;
             Check(M->Hardware(TEXT("Keel")) && M->Hardware(TEXT("Drive5")) && M->Hardware(TEXT("Boom")),TEXT("MULE.spawn"));
             Check(O->OnFoot() && O->Team.Num()==6 && O->Fleet.Num()==4 && O->Buildings.Num()>=11,TEXT("command.live_map"));
             Check(O->Diagnostics(1).Num()>=6 && O->Diagnostics(2).Num()>=6 && O->Diagnostics(3).Num()>=6,TEXT("command.vehicle_data"));
-            Check(O->Team.FilterByPredicate([](const auto& C){auto* V=C.Body->template FindComponentByClass<UOdysseyAvatarComponent>();return V && V->HasCrewBody();}).Num()==6,TEXT("command.crew_data"));
+            Check(O->Team.FilterByPredicate([](const auto& C){auto* V=C.Body->template FindComponentByClass<UOdysseyAvatarComponent>();return V && V->HasCrewBody() && V->GetCrewNumber()>0;}).Num()==6,TEXT("command.crew_data"));
             Check(O->InBay(3) && !O->InBay(0),TEXT("garage.detect"));
             Check(O->Diagnostics(3)[4].Contains(TEXT("VTOL")),TEXT("garage.diagnostics"));
             Check(O->StartJob(5) && O->Jobs.Num()==9,TEXT("missions.create"));
@@ -102,7 +113,7 @@ struct FJourney
         }
         if(Stage==1)
         {
-            if(Photo(TEXT("06_Garage"),{830,1160,202},{-25,1600,159},64))return false;
+            if(Photo(TEXT("06_Garage"),{842,1390,207},{-25,1600,163},64))return false;
             if(O->InService>=0)return false;
             Check(O->Fleet[3].Wear[5]==0,TEXT("damage.garage_repair"));
             Check(!O->Fleet[3].Pawn->GetDamageEvents(),TEXT("garage.repair"));
@@ -127,7 +138,7 @@ struct FJourney
         if(Stage==3)
         {
             if(N->HatchFraction()>.95 && Tech.Body->ActorHasTag(TEXT("Odyssey.Aisle")))InDoor=true;
-            if(M->Busy() && M->Progress()>.33 && Photo(TEXT("02_Load"),{675,-917,577},{-35,-118,220},55))return false;
+            if(M->Busy() && M->Progress()>.33 && Photo(TEXT("02_Load"),{864,-689,532},{-35,-134,217},57))return false;
             if(M->Busy())return false;
             if(!M->Load(1).Locked){O->Choose(0);return false;}
             if(O->Step<3)return false;
@@ -147,8 +158,8 @@ struct FJourney
                 O->Convoy(false,true);
             }
             if(U.X>1200 && A.X-U.X>940 && A.X-U.X<1670)Follow=true;
-            if(U.X>1540 && Photo(TEXT("03_Convoy"),U+FVector(2730,-2510,1090),U+FVector(1450,0,96),67))return false;
-            if(U.X>2170 && Photo(TEXT("12_Deep_Signal"),U+FVector(3650,1680,426),U+FVector(1480,0,140),58))return false;
+            if(U.X>1540 && Photo(TEXT("03_Convoy"),U+FVector(1920,-3380,1190),U+FVector(1530,0,132),61))return false;
+            if(U.X>2170 && Photo(TEXT("12_Deep_Signal"),U+FVector(2410,-1690,318),U+FVector(1180,0,145),59))return false;
             if(O->Step!=5)return false;
             Check(Follow && U.X>4300,TEXT("MULE.follow"));
             Check(!O->InBay(0) && P.X>6600,TEXT("missions.progress"));
@@ -163,14 +174,14 @@ struct FJourney
         }
         if(Stage==5)
         {
-            if(O->Buildings.Num()>11 && Photo(TEXT("04_Deployment"),{3910,-1130,517},{4700,-341,165},54))return false;
+            if(O->Buildings.Num()>11 && O->Buildings[11].Build>.43 && Photo(TEXT("04_Deployment"),{3940,-1355,498},{4700,-391,169},59))return false;
             if(M->Busy() || O->Buildings.Num()<12)return false;
             if(M->Load(1).Locked){if(!O->Dispatch() || !O->Commit())return Fail(TEXT("uplink ")+O->Placement);return false;}
             if(O->Step!=6)return false;
             Check(!Tech.Seated && Tech.Body->GetAttachParentActor()==nullptr,TEXT("crew.exit"));
             Check(!M->Busy() && M->FreightKg()==0 && O->Buildings.Num()==13,TEXT("MULE.unload"));
             Check(O->InBay(0) && O->Buildings.Last().State==EGridState::Online,TEXT("base.power"));
-            if(Photo(TEXT("05_Forward"),{3680,2170,1376},{5650,0,110},50))return false;
+            if(Photo(TEXT("05_Forward"),{3300,2120,1427},{5550,0,128},55))return false;
             Check(O->Service(0,2) && O->Fleet[0].Alternate && N->HasLatchedPayload() && O->Service(0,2),TEXT("garage.payload"));
             LastEnergy=N->GetFuelFraction();
             if(!O->Service(0,0))return Fail(TEXT("charge refused"));
@@ -185,7 +196,7 @@ struct FJourney
         }
         if(Stage==7)
         {
-            if(P.X>7570 && Photo(TEXT("10_Cave"),{6900,173,182},{8110,0,172},54))return false;
+            if(P.X>7570 && Photo(TEXT("10_Cave"),{6730,116,270},{7920,0,172},68))return false;
             if(O->Fleet[2].Order!=EFieldOrder::Park || S->GetSpeedMs()>.09)return false;
             Check(O->Signal<.53f,TEXT("cave.shadow"));
             Check(O->Dispatch() && O->bRepeater && O->Signal>.8f,TEXT("cave.relay"));
@@ -194,7 +205,7 @@ struct FJourney
         if(Stage==8)
         {
             for(int I=0;I<4;++I)Stroke=FMath::Max(Stroke,float(S->Limb(I).Ground-O->GetActorLocation().Z));
-            if(P.X>8480 && Photo(TEXT("11_Shelf"),{9220,-443,132},{8640,-154,142},76))return false;
+            if(P.X>8550 && Photo(TEXT("11_Shelf"),{9320,-421,157},{8700,-147,139},77))return false;
             if(O->Fleet[2].Order!=EFieldOrder::Park || S->GetSpeedMs()>.07)return false;
             Check(P.X>9600 && Stroke>28 && S->Supported(),TEXT("cave.traversal"));
             Check(O->Dispatch() && O->bSample && O->Discoveries.Num()>=2,TEXT("cave.science"));
@@ -205,8 +216,8 @@ struct FJourney
         if(Stage==9)
         {
             auto Here=O->Local(Tech.Body);
-            if(Here.X>7080 && Photo(TEXT("08_Crew"),Here+FVector(319,210,62),Here+FVector(0,0,20),44))return false;
-            if(O->FieldTime>1 && Photo(TEXT("09_Field_repair"),P+FVector(-161,-418,60),Here+FVector(0,23,19),59))return false;
+            if(Here.X>7080 && Photo(TEXT("08_Crew"),Here+FVector(334,244,36),Here+FVector(0,0,22),50))return false;
+            if(O->FieldTime>1 && Photo(TEXT("09_Field_repair"),P+FVector(-171,-432,41),Here+FVector(0,41,11),62))return false;
             if(O->Step!=10)return false;
             Check(O->Supply==3 && O->Fleet[2].Wear[2]==1,TEXT("damage.field_repair"));
             Check(O->FieldTime>=8 && Here.X>9400,TEXT("crew.task"));
@@ -226,6 +237,7 @@ struct FJourney
         O->Supply=0;O->XP=0;O->Fleet[2].Wear[2]=0;
         Check(!O->Restore(TEXT("truncated")) && FOdysseySaveData::FromJson(Data.ToJson(),Copy) && O->Restore(Copy.MissionStage)
             && O->Supply==3 && O->XP==450 && O->Fleet[2].Wear[2]==1,TEXT("persistence.roundtrip"));
+        if(auto* Port=O->GetWorld()->GetGameViewport())Port->bDisableWorldRendering=false;
         if(Shots && Images.Num()!=12)return Fail(TEXT("missing frame"));
         Test->AddInfo(FString::Printf(TEXT("SURFACE_RESULT %d checks / %.1f cm shelf / %.1f s"),Checks.Num(),Stroke,Now));
         return true;

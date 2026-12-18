@@ -63,6 +63,8 @@ void AOdysseySurfaceOperations::BuildField()
     StartDeploy(4,{-1250,1650,0},0,true);
     StartDeploy(5,{1040,-1640,0},180,true);
     StartDeploy(6,{0,1600,0},0,true);
+    Lamp({337,1425,416},{.68,.8,1},15800,746);
+    Lamp({-170,1880,311},{1,.69,.42},9300,825);
     StartDeploy(7,{1540,1730,0},0,true);
     StartDeploy(1,{-550,2480,0},0,true);
     // The forward shelter has no supply or communications on arrival.
@@ -87,6 +89,20 @@ void AOdysseySurfaceOperations::Network(float Dt)
         StartDeploy(Waiting,Candidate,Orientation);
         Waiting=SourceBay=-1;
         Notify(TEXT("Cargo released   /   deploying"));
+    }
+    if(!Carrier()->Busy())for(int I=0;I<2;++I)if(Restock[I]<0 && !Carrier()->Load(I).Locked)
+    {
+        Carrier()->ClearDelivery(I);Supply+=2;Restock[I]=0;Notify(TEXT("Repair stores transferred"));
+    }
+    // The existing store supplies each berth again once the previous shipment
+    // has left the loading apron. Do not replace a crate while it is under the arm.
+    if(!Carrier()->Busy() && !Close(Local(Carrier()),Home,1150) && Powered(4))
+    {
+        for(int I=0;I<2;++I)if(!Pallets[I]->IsVisible() && Restock[I]>=0)
+        {
+            Restock[I]+=Dt;
+            if(Restock[I]>=6.f){Pallets[I]->SetVisibility(true);Restock[I]=0;}
+        }
     }
     const int Count=Buildings.Num();
     TArray<int,TInlineAllocator<48>> Islands;
@@ -141,7 +157,7 @@ void AOdysseySurfaceOperations::Network(float Dt)
             {
                 B.State=State;
                 B.Light->SetLightColor(State==EGridState::Online?FLinearColor(.61,.85,1):FLinearColor(1,.24,.04));
-                B.Light->SetIntensity(State==EGridState::Online?(B.Kind==6?4000:375):State==EGridState::Offline?0:210);
+                B.Light->SetIntensity(State==EGridState::Online?(B.Kind==6?15700:670):State==EGridState::Offline?0:210);
                 bDirty=true;
             }
         }
@@ -155,11 +171,23 @@ int AOdysseySurfaceOperations::Slot(int Kind) const
 }
 bool AOdysseySurfaceOperations::Load(int Bay,int Kind)
 {
-    if(Bay<0 || Bay>1 || Kind<0 || Kind>6 || Waiting>=0 || !Powered(4) || !FieldOps::Close(Local(Carrier()),{},155))return false;
+    if(Bay<0 || Bay>1 || Kind<0 || Kind>6 || Waiting>=0 || Carrier()->Busy())return false;
+    const auto& Previous=Carrier()->Load(Bay);
+    if(Previous.Mesh && Previous.Mesh->IsVisible() && !Previous.Locked && Previous.Mesh->GetAttachParent()==nullptr)
+    {
+        const auto At=Previous.Mesh->GetComponentLocation();
+        if(Kind==int(Previous.Type) && Carrier()->HandleLoad(Bay,true,At,Previous.Type,Previous.Id))
+        {Notify(TEXT("Retrieving ground load"));return true;}
+        if(!FieldOps::Close(Local(Carrier()),{},155))return false;
+        // Keep unloaded equipment at its physical delivery point when the rail is reused.
+        NewPiece(TEXT("Crate"),At-GetActorLocation(),Previous.Mesh->GetComponentRotation());
+        Carrier()->ClearDelivery(Bay);
+    }
+    if(!Powered(4) || !FieldOps::Close(Local(Carrier()),{},155))return false;
     auto* Pallet=Pallets[Bay].Get();
     if(!Pallet->IsVisible() || !Carrier()->HandleLoad(Bay,true,Pallet->GetComponentLocation(),ESurfaceCargo(Kind),
         FName(*FString::Printf(TEXT("DEP-%02d-%02d"),Bay+1,Kind))))return false;
-    Pallet->SetVisibility(false);PayloadType[Bay]=Kind;
+    Pallet->SetVisibility(false);PayloadType[Bay]=Kind;Restock[Bay]=0;
     Notify(FString(FieldOps::Cargo[Kind])+TEXT("   /   engaging grapple"));return true;
 }
 bool AOdysseySurfaceOperations::Preview(int K,FVector P,float Yaw,bool Snap)

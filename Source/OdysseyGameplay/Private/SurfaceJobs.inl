@@ -1,35 +1,50 @@
 void AOdysseySurfaceOperations::PrepareCave()
 {
     FRandomStream Stream(173);
+    // Basalt horizon follows the same unit rock as the cavern. Keep the runway side open.
+    for(int I=0;I<28;++I)
+    {
+        const double A=(I*11.+61.)*UE_PI/180.;
+        const bool RunwaySide=FMath::Sin(A)>0;
+        const double R=23800.+1680.*FMath::Sin(1.9*I);
+        const FVector Center(4200+R*FMath::Cos(A),RunwaySide?7480:R*FMath::Sin(A),-110);
+        const FVector Size=RunwaySide?FVector(109,47,8.+3.*FMath::Cos(3.4*I)):
+            FVector(165,134,22.+8.*FMath::Cos(3.4*I));
+        auto* Ridge=NewPiece(TEXT("Escarpment"),Center,FRotator(0,RunwaySide?0:I*47,0),Size);
+        Ridge->SetCullDistance(40800);
+    }
     for(int I=0;I<12;++I)
     {
         const double X=7490+I*301, Half=(I==0 || I==5)?483:529;
         for(double Side:{-1.,1.})
         {
             const double Y=Side*(Half+279);
-            NewPiece(TEXT("Basalt"),{X,Y,262},FRotator(Stream.FRandRange(-9,9),Stream.FRandRange(-16,16),0),
+            NewPiece(TEXT("LavaFlow"),{X,Y,262},FRotator(Stream.FRandRange(-9,9),Stream.FRandRange(-16,16),0),
                      {7.8,6.4,Stream.FRandRange(8.75f,11.4f)});
             Solid({X,Side*(Half+249),284},{339,498,684});
-            NewPiece(TEXT("Basalt"),{X+62,Y*1.57,204},FRotator(21,47,2),{10,8,8});
-            NewPiece(TEXT("Basalt"),{X,Side*(Half+52),40},FRotator(0,X,0),{2.8,1.7,2.5});
+            NewPiece(TEXT("LavaFlow"),{X+62,Y*1.57,204},FRotator(21,47,2),{10,8,8});
+            NewPiece(TEXT("LavaFlow"),{X,Side*(Half+52),40},FRotator(0,X,0),{2.8,1.7,2.5});
         }
-        NewPiece(TEXT("Basalt"),{X,0,748+Stream.FRandRange(-25,25)},FRotator(0,Stream.FRandRange(-5,5),2),{9,22,5.2});
+        NewPiece(TEXT("LavaFlow"),{X,0,748+Stream.FRandRange(-25,25)},FRotator(0,Stream.FRandRange(-5,5),2),{9,22,5.2});
     }
     Solid({9170,0,711},{3770,1490,231});
     Solid({10900,0,302},{250,1320,711});
-    NewPiece(TEXT("Basalt"),{11142,0,305},FRotator(0,30,0),{10,19,11});
+    NewPiece(TEXT("LavaFlow"),{11142,0,305},FRotator(0,30,0),{10,19,11});
     for(auto Rock:{FVector(8380,-313,-51),FVector(8455,307,-65),FVector(8829,-319,-69),FVector(9220,319,-75)})
     {
         const double Radius=Rock.X<8400?71:Rock.X<8500?84:120;
         auto* Sphere=NewObject<USphereComponent>(this);
         Sphere->SetupAttachment(RootComponent);Sphere->SetRelativeLocation(Rock);Sphere->InitSphereRadius(Radius);
         Sphere->SetCollisionProfileName(TEXT("BlockAllDynamic"));Sphere->RegisterComponent();
-        NewPiece(TEXT("Basalt"),Rock,FRotator(0,37,0),FVector(Radius*.0205));
+        NewPiece(TEXT("LavaFlow"),Rock,FRotator(0,37,0),FVector(Radius*.0205));
     }
     for(int I=0;I<19;++I)
-        NewPiece(TEXT("Basalt"),{10354.+Stream.RandRange(-90,90),136.+Stream.RandRange(-87,87),48.},FRotator(8,I*24,38),{.79,1.21,Stream.FRandRange(1.1f,3.8f)});
+        NewPiece(TEXT("LavaFlow"),{10354.+Stream.RandRange(-90,90),136.+Stream.RandRange(-87,87),48.},FRotator(8,I*24,38),{.79,1.21,Stream.FRandRange(1.1f,3.8f)});
     Lamp({10254,144,139},{.1,.56,.84},460,465);
-    Lamp({7690,410,370},{.44,.54,.84},530,650);
+    Lamp({7690,274,370},{.42,.68,1},14300,850);
+    Lamp({8820,-287,334},{1,.61,.31},15800,796);
+    Lamp({9810,-354,318},{.52,.72,1},11500,680);
+    Lamp({7280,-314,279},{.64,.8,1},9100,623);
     CoreBox=NewPiece(TEXT("Crate"),{10112,168,0},FRotator::ZeroRotator,{.19,.19,.19});
     CoreBox->SetVisibility(false);
 }
@@ -121,7 +136,7 @@ bool AOdysseySurfaceOperations::DeployRepeater()
 }
 bool AOdysseySurfaceOperations::Scan()
 {
-    if(!FieldOps::Close(Local(Scout()),FieldOps::Vein,310) || Signal<.25 || Fleet[2].Wear[2]>=2 ||
+    if(Fleet[2].Alternate || !FieldOps::Close(Local(Scout()),FieldOps::Vein,310) || Signal<.25 || Fleet[2].Wear[2]>=2 ||
         Scout()->SupportCount()<3 || Scout()->GetSpeedMs()>.14 || Scout()->Sounding(0,2)<-400)return false;
     Discoveries.AddUnique(FieldOps::Vein);bSample=true;
     CoreBox->SetVisibility(true);
@@ -131,6 +146,7 @@ bool AOdysseySurfaceOperations::Scan()
 bool AOdysseySurfaceOperations::Dispatch()
 {
     using namespace FieldOps;
+    if(!bCrewReady){Notify(TEXT("Waiting for crew check-in"));return false;}
     if(ActiveJob!=0)return false;
     switch(Step)
     {
@@ -152,7 +168,7 @@ bool AOdysseySurfaceOperations::Dispatch()
         if(!Carrier()->Load(1).Locked)return Load(1,6);
         return false;
     case 3:
-        if(!Team[Seat].Seated || Lead()->HatchFraction()>.001f || !Route(2,Mouth,5.6) || !Route(0,Camp,4.2))return false;
+        if(!Team.IsValidIndex(Seat) || !Team[Seat].Seated || Lead()->HatchFraction()>.001f || !Route(2,Mouth,5.6) || !Route(0,Camp,4.2))return false;
         Selected=1;Formation(0,1200,0);
         if(Fleet[1].Order!=EFieldOrder::Follow){Stop(0);Stop(2);return false;}
         for(auto& C:Team)if(C.Role==EFieldRole::Scientist){C.Task=EFieldTask::Station;C.Target={6550,670,0};}
@@ -175,7 +191,8 @@ bool AOdysseySurfaceOperations::Dispatch()
         if(!Route(2,Vein,1.14))return false;
         Step=8;break;
     case 8:
-        if(!Scan() || !Event(EFieldEvent::Sensor,2))return false;
+        if(!Scan())return false;
+        if(!Event(EFieldEvent::Sensor,2))return false;
         Step=9;break;
     case 9:return Repair(2,false);
     case 10:
@@ -264,7 +281,7 @@ void AOdysseySurfaceOperations::MissionTick(float Dt)
         if(ActiveJob>0 && Incident==EFieldEvent::None && Clock-LastEvent>85 && Fleet[2].Order!=EFieldOrder::Park)Event(EFieldEvent::Dust,2);
         return;
     }
-    if(Step==2 && Carrier()->Load(0).Locked && Carrier()->Load(1).Locked && Seat>=0 && Team[Seat].Seated && Lead()->HatchFraction()<.001f)
+    if(Step==2 && Carrier()->Load(0).Locked && Carrier()->Load(0).Type==ESurfaceCargo::Battery && Carrier()->Load(1).Locked && Carrier()->Load(1).Type==ESurfaceCargo::Relay && Seat>=0 && Team[Seat].Seated && Lead()->HatchFraction()<.001f)
     {Step=3;Notify(Objective());}
     if(Step==4 && Close(Local(Lead()),Camp,115) && Close(Local(Scout()),Mouth,125) &&
         Close(Local(Carrier()),{4600,0,0},108) && Fleet[0].Order==EFieldOrder::Park && Fleet[2].Order==EFieldOrder::Park && Carrier()->GetSpeedMs()<.09)

@@ -47,7 +47,7 @@ for(int I=0;I<5;++I)
 }
 if(!Building)
 {
-    Draw(.046,.248,Ops->Objective(),Body,White,.61);
+    Draw(.046,.248,Ops->bCrewReady?Ops->Objective():TEXT("Waiting for crew check-in"),Body,White,.61);
     Tile(.048,.32,.613,.445,{.012,.037,.052,1},1);
     auto MapPoint=[&](FVector V)
     {
@@ -111,9 +111,9 @@ if(!Building)
     Draw(.526,.342,Ops->bSample?TEXT("SEAM   /   LOGGED"):TEXT("UNKNOWN ECHO"),Small,Amber,.13);
     Draw(.058,.719,TEXT("10 m    +    Select map to plot"),Small,Muted);
     Draw(.466,.719,FString::Printf(TEXT("%02d modules   ·   %02d crew"),Ops->Buildings.Num(),Ops->Team.Num()),Small,Muted,.19);
-    if(Page==4)
+    if(Page==4 || Page==3)
     {
-        auto List=Ops->Diagnostics(Ops->Selected);
+        auto List=Ops->Diagnostics(Page==3?1:Ops->Selected);
         for(int I=0;I<List.Num();++I)Draw(.048+.314*(I%2),.78+.034*(I/2),List[I],Small,I==0?Sky:White,.303);
     }
     else if(Page==2)
@@ -135,7 +135,12 @@ if(!Building)
             Draw(X,.861,FString::Printf(TEXT("%.1f m/s    %.0f%%"),V.Pawn->GetSpeedMs(),100*V.Pawn->GetFuelFraction()),Small,Muted,.15);
         }
     }
-    Draw(.047,.917,Ops->Report.IsEmpty()?TEXT("Select an assignment to brief the team"):Ops->Report,Small,Muted,.62);
+    if(Page==0 && Ops->ActiveJob<0 && Ops->Jobs.IsValidIndex(Ops->RowIndex))
+    {
+        const auto& Brief=Ops->Jobs[Ops->RowIndex];
+        Draw(.047,.917,FString::Printf(TEXT("%s    /    %s    /    %s    ·    +%d XP"),*Brief.Required,Roles[Brief.Crew],*Brief.Environment,Brief.Reward),Small,Muted,.62);
+    }
+    else Draw(.047,.917,Ops->Report,Small,Muted,.62);
 }
 else
 {

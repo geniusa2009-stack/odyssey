@@ -151,6 +151,7 @@ void AOdysseySurfaceOperations::Filter(AOdysseyVehicleBase* P,FOdysseyVehicleCon
     C.Forward*=FMath::Max(.16f,1-.24f*V->Wear[0]-.13f*V->Wear[1]-.17f*V->Wear[3]-.17f*V->Wear[6]);
     if(P->Fuel<.15)C.Forward*=.44f;
     C.Steer*=1-.19f*V->Wear[1];
+    if(P==Scout() && V->Wear[2]>1 && V->Order!=EFieldOrder::Park)C.Forward*=.38f;
     if(V->Wear[5]>0){C.Lift=FMath::Min(C.Lift,1.f-.31f*V->Wear[5]);C.Roll+=V->Wear[5]*.035f;}
 }
 void AOdysseySurfaceOperations::Impact(AOdysseyVehicleBase* P,float Severity)
@@ -184,7 +185,7 @@ TArray<FString> AOdysseySurfaceOperations::Diagnostics(int I) const
     {
         Lines.Add(FString::Printf(TEXT("Strut %.1f cm   /   %s"),Lead()->WheelOffset(0),Lead()->WheelsSupported()?TEXT("Supported"):TEXT("Lifted")));
         Lines.Add(FString::Printf(TEXT("Cabin %s   /   drone %.0f%%"),Lead()->HatchFraction()>.002?TEXT("open"):TEXT("sealed"),Lead()->BayFraction()*100));
-        Lines.Add(Lead()->HasLatchedPayload()?(V.Alternate?TEXT("Survey kit secured"):TEXT("Science kit secured")):TEXT("Rack unlatched"));
+        Lines.Add(Lead()->HasLatchedPayload()?(V.Alternate?TEXT("Field kit secured"):TEXT("Science kit secured")):TEXT("Rack unlatched"));
     }
     if(I==1)
     {
@@ -218,8 +219,9 @@ bool AOdysseySurfaceOperations::Service(int I,int Action)
     auto& V=Fleet[I];
     if(Action==2)
     {
-        if(I==0 && Lead()->SetMissionPayload(V.Alternate?nullptr:AOdysseyMule::Asset(TEXT("Lock"))))V.Alternate=!V.Alternate;
-        else if(I==2 && Scout()->SetMissionPayload(V.Alternate?nullptr:AOdysseyMule::Asset(TEXT("Lock"))))V.Alternate=!V.Alternate;
+        if(I==2 && bSample && Step<11)return false;
+        if(I==0 && Lead()->SetMissionPayload(V.Alternate?nullptr:AOdysseyMule::Asset(TEXT("NomadFieldKit"))))V.Alternate=!V.Alternate;
+        else if(I==2 && Scout()->SetMissionPayload(V.Alternate?nullptr:AOdysseyMule::Asset(TEXT("SpiderFieldKit"))))V.Alternate=!V.Alternate;
         else return false;
         Notify(TEXT("Payload rail   /   verified"));return true;
     }
@@ -237,7 +239,7 @@ bool AOdysseySurfaceOperations::Repair(int I,bool Garage)
     if(Tech<0)return false;
     FieldTarget=I;Worker=Tech;FieldTime=0;
     auto* P=Fleet[I].Pawn;
-    const FVector Point=Local(P)+P->GetActorRightVector()*(I==2?-238:-324);
+    const FVector Point=Local(P)+P->GetActorRightVector()*(I==2?-212:-324);
     Assign(Tech,1,EFieldTask::Work,Point,I);
     Notify(TEXT("Engineer en route   /   hold position"));return true;
 }
@@ -248,7 +250,7 @@ void AOdysseySurfaceOperations::ServiceTick(float Dt)
         auto& V=Fleet[I];
         const bool Busy=InService==I || (FieldTarget==I && FieldTime>0);
         V.Warning->SetLightColor(Busy?FLinearColor(.13,.84,1):FLinearColor(1,.14,.01));
-        V.Warning->SetIntensity(Busy?940+310*FMath::Sin(Clock*4):V.Damaged()?650+440*FMath::Sin(Clock*6):0);
+        V.Warning->SetIntensity(Busy?6400+710*FMath::Sin(Clock*4):V.Damaged()?650+440*FMath::Sin(Clock*6):0);
     }
     auto Fix=[this](int I,bool Full)
     {
@@ -256,7 +258,8 @@ void AOdysseySurfaceOperations::ServiceTick(float Dt)
         for(int& Level:V.Wear)Level=Full?0:FMath::Max(0,Level-1);
         if(I==1)Carrier()->bLockFault=V.Wear[7]>1;
         if(Full || !V.Damaged()){V.Pawn->DamageEvents=0;V.Pawn->LastDamageReason.Reset();}
-        if(V.Pawn->Power==EOdysseyPowerState::Disabled || V.Pawn->Power==EOdysseyPowerState::Damaged)V.Pawn->StopEngine();
+        if(Full && V.Pawn->Power==EOdysseyPowerState::Disabled)V.Pawn->SetPower(EOdysseyPowerState::Off);
+        if(V.Pawn->Power==EOdysseyPowerState::Damaged)V.Pawn->StopEngine();
         if(Incident==EFieldEvent::Sensor || Incident==EFieldEvent::Lock || Incident==EFieldEvent::Wheel)Incident=EFieldEvent::None;
         Notify(Full?TEXT("Service complete   /   all systems nominal"):TEXT("Bypass installed   /   return for overhaul"));
     };
@@ -279,7 +282,7 @@ void AOdysseySurfaceOperations::ServiceTick(float Dt)
         if(C.Task!=EFieldTask::Work || C.Job!=FieldTarget){FieldTarget=-1;return;}
         if(!FieldOps::Close(Local(C.Body),C.Target,64) || !FieldOps::Close(Local(C.Body),Local(Fleet[FieldTarget].Pawn),390))return;
         FieldTime+=Dt;
-        if(FieldTime>=8.f)
+        if(FieldTime>=(Fleet[0].Alternate?6.5f:8.f))
         {
             --Supply;Fix(FieldTarget,false);FieldTarget=-1;C.Task=EFieldTask::Hold;Worker=-1;
         }

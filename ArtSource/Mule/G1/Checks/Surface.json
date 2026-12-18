@@ -1,0 +1,221 @@
+{
+  "world": "/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice",
+  "engine": "5.8.4",
+  "platform": "Mac arm64",
+  "Android": "NOT VERIFIED",
+  "tests": [
+    {
+      "fullTestPath": "Odyssey.Surface.DeepSignal",
+      "state": "Success",
+      "duration": 17.772235870361328,
+      "dateTime": "2026.12.18-08.33.15",
+      "warnings": 9,
+      "errors": 0,
+      "render": "NullRHI",
+      "checks": [
+        "MULE.cargo",
+        "MULE.convoy",
+        "MULE.follow",
+        "MULE.remote",
+        "MULE.spawn",
+        "MULE.unload",
+        "base.invalid",
+        "base.power",
+        "base.preview",
+        "base.snap",
+        "base.valid",
+        "cave.relay",
+        "cave.science",
+        "cave.shadow",
+        "cave.traversal",
+        "command.crew_data",
+        "command.live_map",
+        "command.mission_state",
+        "command.vehicle_data",
+        "crew.assign",
+        "crew.enter",
+        "crew.exit",
+        "crew.follow",
+        "crew.seat",
+        "crew.task",
+        "damage.apply",
+        "damage.degraded",
+        "damage.field_repair",
+        "damage.garage_repair",
+        "garage.charge",
+        "garage.detect",
+        "garage.diagnostics",
+        "garage.payload",
+        "garage.repair",
+        "integrated.deep_signal",
+        "missions.complete",
+        "missions.create",
+        "missions.event",
+        "missions.fail_recover",
+        "missions.progress",
+        "persistence.roundtrip"
+      ],
+      "result": [
+        "SURFACE_RESULT 41 checks / 51.0 cm shelf / 224.9 s"
+      ],
+      "journey": []
+    },
+    {
+      "fullTestPath": "Odyssey.Surface.DeepSignal",
+      "state": "Success",
+      "duration": 95.11463165283203,
+      "dateTime": "2026.12.18-00.29.20",
+      "warnings": 27,
+      "errors": 0,
+      "render": "Metal",
+      "checks": [
+        "MULE.cargo",
+        "MULE.convoy",
+        "MULE.follow",
+        "MULE.remote",
+        "MULE.spawn",
+        "MULE.unload",
+        "base.invalid",
+        "base.power",
+        "base.preview",
+        "base.snap",
+        "base.valid",
+        "cave.relay",
+        "cave.science",
+        "cave.shadow",
+        "cave.traversal",
+        "command.crew_data",
+        "command.live_map",
+        "command.mission_state",
+        "command.vehicle_data",
+        "crew.assign",
+        "crew.enter",
+        "crew.exit",
+        "crew.follow",
+        "crew.seat",
+        "crew.task",
+        "damage.apply",
+        "damage.degraded",
+        "damage.field_repair",
+        "damage.garage_repair",
+        "garage.charge",
+        "garage.detect",
+        "garage.diagnostics",
+        "garage.payload",
+        "garage.repair",
+        "integrated.deep_signal",
+        "missions.complete",
+        "missions.create",
+        "missions.event",
+        "missions.fail_recover",
+        "missions.progress",
+        "persistence.roundtrip"
+      ],
+      "result": [
+        "SURFACE_RESULT 41 checks / 51.0 cm shelf / 226.6 s"
+      ]
+    },
+    {
+      "fullTestPath": "Odyssey.Nomad.G4",
+      "state": "Success",
+      "duration": 14.17492389678955,
+      "dateTime": "2026.12.18-08.33.45",
+      "warnings": 6,
+      "errors": 0,
+      "render": "NullRHI",
+      "checks": [],
+      "result": []
+    },
+    {
+      "fullTestPath": "Odyssey.Mantis.G1",
+      "state": "Success",
+      "duration": 10.021993637084961,
+      "dateTime": "2026.12.18-08.34.12",
+      "warnings": 6,
+      "errors": 0,
+      "render": "NullRHI",
+      "checks": [],
+      "result": [
+        "MT_LAND 0.50 m/s",
+        "MT_STOW four contacts, zero fan speed, parked",
+        "MT_EXIT 06",
+        "MT_SCOUT ground 18.11 m hop 11.07 m height 2.33 m landed and exited"
+      ]
+    },
+    {
+      "fullTestPath": "Odyssey.Spider.G1",
+      "state": "Success",
+      "duration": 19.557035446166992,
+      "dateTime": "2026.12.18-08.34.34",
+      "warnings": 8,
+      "errors": 0,
+      "render": "NullRHI",
+      "checks": [],
+      "result": [
+        "SP_EXTREME 55.88 m 8 placements reboard to exit"
+      ]
+    }
+  ],
+  "images": {
+    "01_Mule.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "6660da6f667b6824d26ac118421e6cd53895d2a84d2b87574ab8eafe7716bb66"
+    },
+    "02_Load.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "881c0a907e991a327785b3038f5b672151d2099c3d1b13854ee2e0f69dec3fa5"
+    },
+    "03_Convoy.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "6fea8f4d2281e07b0916e3c1bea6ca26585336c5b2862363fa24876896369ed7"
+    },
+    "04_Deployment.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "a9c819a7760e2f7da6afaf69546a72d1d207740db05006e37ce3cb1d8c1c1f16"
+    },
+    "05_Forward.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "9b1c038eab3b74e14806f41f9810c61e1aef576fa4bf4c547b4f633e5685c929"
+    },
+    "06_Garage.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "795610a4a38bcb48dcb7aa14226357aefe5a0b3ae50ba1b9ba79e66a9bbbdeb1"
+    },
+    "07_Command.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "ac6ff563fcec383251c1aaf642f73933deea82e2c4ad0650fcf91ffcd2b22ab4"
+    },
+    "08_Crew.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "dce5d02fa405275aa75e19b4bde9b51c0198975c1e56d3d3d1cca11d10eb188c"
+    },
+    "09_Field_repair.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "88dae15d6a516bcc93c70f09a5062b9272a2bc5cc84b1a1b7af6ff7e67c96f56"
+    },
+    "10_Cave.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "8548f50103daf4ae2830b9f168fcd231d44bfe98adffab0433ee7c64dbb73b37"
+    },
+    "11_Shelf.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "6ca16a2b51e1372a4e86ae233ad29cc22d39327a9fb42ea9470071e066e51aa1"
+    },
+    "12_Deep_Signal.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "0346a1e49ab47cfda77ef7b37a0f7cbc3cebd7da4de203f8c0064c92339afb7b"
+    }
+  }
+}

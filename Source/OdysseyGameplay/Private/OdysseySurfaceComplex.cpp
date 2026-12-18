@@ -4,6 +4,9 @@
 
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -101,7 +104,52 @@ void AOdysseySurfaceComplex::Build()
 	Slab(TEXT("Apron"), FVector(G.X + 6000.0, 0, -12.5), FVector(12000, 12000, 25), Concrete);
 	const bool bField=AOdysseySurfaceOperations::Enabled(W);
 	const FVector Field=AOdysseySurfaceOperations::Datum();
-	if (bField) Slab(TEXT("OperationsApron"),Field+FVector(4900,0,-30),FVector(15000,6700,60),Concrete);
+	if (bField)
+	{
+		Slab(TEXT("OperationsApron"),Field+FVector(4900,0,-30),FVector(15000,6700,60),FLinearColor(.125,.142,.151));
+		int PaintIndex=0;
+		auto Paint=[&](FVector Offset,FVector Scale,FLinearColor Dye)
+		{
+			OdysseyShapeKit::Add(this,RootComponent,*FString::Printf(TEXT("DispatchPaint%d"),PaintIndex++),
+				0,Field+Offset,FRotator::ZeroRotator,Scale,Dye);
+		};
+		for(double Side:{-1.,1.})
+		{
+			Paint({2300,Side*476,.35},{93,.074,.006},Marking);
+			for(int I=0;I<9;++I)Paint({I*950.-1370,Side*453,.35},{1.88,.093,.006},SurfaceAmber);
+			for(int I=0;I<4;++I)Paint({I*1200.-555,Side*335,.36},{.107,2.35,.006},Marking);
+			for(int I=0;I<10;++I)Paint({I*974.-2210,Side*1770,.13},{.035,26,.002},Asphalt);
+			for(double X:{0.,5800.})Paint({X+Side*485,0,.37},{.091,4.47,.006},SurfaceAmber);
+		}
+		if(W->GetFeatureLevel()>ERHIFeatureLevel::ES3_1 && !IsRunningCommandlet())
+		{
+			auto* Sky=NewObject<USkyAtmosphereComponent>(this);
+			Sky->SetMobility(EComponentMobility::Movable);
+			Sky->RegisterComponent();
+			auto* Fill=NewObject<USkyLightComponent>(this);
+			Fill->SetMobility(EComponentMobility::Movable);
+			Fill->SetWorldLocation(Field+FVector(0,0,3000));
+			Fill->SetLightColor(FLinearColor(.64,.8,1));Fill->SetIntensity(1.26f);
+			Fill->SetCastShadows(false);
+			Fill->RegisterComponent();
+			auto* Haze=NewObject<UExponentialHeightFogComponent>(this);
+			Haze->SetFogDensity(.074f);
+			Haze->SetFogHeightFalloff(.26f);
+			Haze->SetStartDistance(2200);
+			Haze->SetFogInscatteringColor(FLinearColor(.32,.42,.52));
+			Haze->SetFogMaxOpacity(.72);
+			Haze->RegisterComponent();
+			// Broad reflected sky on the opposite side of the gully. No extra shadow pass.
+			auto* Bounce=NewObject<UDirectionalLightComponent>(this);
+			Bounce->SetMobility(EComponentMobility::Movable);
+			Bounce->SetCastShadows(false);
+			Bounce->SetWorldRotation(FRotator(-38,-20,0));
+			Bounce->SetLightColor(FLinearColor(.53,.75,1));
+			Bounce->SetAtmosphereSunLight(false);
+			Bounce->SetIntensity(.85f);
+			Bounce->RegisterComponent();
+		}
+	}
 	RunwayStart = FVector(G.X + 12000.0, 0, 0);
 	RunwayEnd = RunwayStart + FVector(RunwayLen, 0, 0);
 	Slab(TEXT("Runway"), FVector(RunwayStart.X + RunwayLen * 0.5, 0, -12.5), FVector(RunwayLen, 3000, 25), Asphalt);
@@ -161,8 +209,14 @@ void AOdysseySurfaceComplex::Build()
 			Sun->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 			if (UDirectionalLightComponent* D = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 			{
-				D->SetIntensity(4.f);
-				D->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
+				if(bField)
+				{
+					Sun->SetActorRotation(FRotator(-43,138,0));
+					D->SetForwardShadingPriority(3);
+					D->SetAtmosphereSunLight(true);
+				}
+				D->SetIntensity(bField?5.2f:4.f);
+				D->SetLightColor(bField?FLinearColor(1,.96,.89):FLinearColor(1.f, 0.96f, 0.9f));
 				D->SetDynamicShadowDistanceMovableLight(12000.f);
 			}
 		}

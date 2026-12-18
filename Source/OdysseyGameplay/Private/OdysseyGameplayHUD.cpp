@@ -175,7 +175,15 @@ int32 UOdysseyGameplayHUD::NativePaint(const FPaintArgs& Args, const FGeometry& 
 #include "SurfacePlot.inl"
 			return L+10;
 		}
-		Text(Out,L+1,G,{M,S*.15f},TEXT("TAB    /    SURFACE OPS"),Small,Ion);
+		Text(Out,L+1,G,{M,S*.15f},Ops->bWatching?TEXT("TAB    /    RETURN TO COMMAND"):TEXT("TAB    /    SURFACE OPS"),Small,Ion);
+		if(Ops->bWatching)
+		{
+			const auto& Subject=Ops->Fleet[Ops->Selected];
+			const FString Caption=FString::Printf(TEXT("%s   ·   %.1f m/s     /     %s"),*Subject.Label,Subject.Pawn->GetSpeedMs(),*Ops->Objective());
+			Panel(Out,L,G,{M,S*.852f},Measure(Caption,Body)+FVector2f(.045f,.037f)*S,.82f);
+			Text(Out,L+2,G,{M+.02f*S,.867f*S},Caption,Body,White);
+			return L+3;
+		}
 	}
 	// objective (top right)
 	if (!Objective.IsEmpty())

@@ -107,7 +107,7 @@ bool AOdysseySurfaceOperations::Restore(const FString& Record)
         for(int J=0;J<8;++J)V.Wear[J]=D.Damage[J];
         if(D.Alternate!=V.Alternate)
         {
-            auto* Payload=D.Alternate?AOdysseyMule::Asset(TEXT("Lock")):nullptr;
+            auto* Payload=D.Alternate?AOdysseyMule::Asset(I==0?TEXT("NomadFieldKit"):TEXT("SpiderFieldKit")):nullptr;
             if((I==0 && Lead()->SetMissionPayload(Payload)) || (I==2 && Scout()->SetMissionPayload(Payload)))V.Alternate=D.Alternate;
         }
     }
