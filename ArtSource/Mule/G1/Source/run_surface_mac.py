@@ -50,6 +50,7 @@ def main():
     parser.add_argument('--engine',type=Path,default=Path(os.environ.get('UE_ENGINE_DIR',default)))
     parser.add_argument('--horizon',action='store_true',help='Launch the planetary campaign')
     parser.add_argument('--test',choices=['horizon','surface','spider','mantis','nomad'])
+    parser.add_argument('--capture',action='store_true',help='Capture the First Horizon run on Metal')
     engine_args=parser.parse_args()
     engine=engine_args.engine.expanduser().resolve()
     project=p/'Odyssey.uproject'
@@ -63,6 +64,7 @@ def main():
         parser.error('Another Surface Operations test has a plugin overlay active.')
     kind=engine_args.test
     horizon=kind=='horizon' or engine_args.horizon
+    if engine_args.capture and kind!='horizon':parser.error('Use --capture with --test horizon.')
     if horizon and kind not in (None,'horizon'):parser.error('Select one map for each run.')
     tests={'horizon':'Odyssey.Planet.FirstHorizon','surface':'Odyssey.Surface.DeepSignal','spider':'Odyssey.Spider.G1','mantis':'Odyssey.Mantis.G1','nomad':'Odyssey.Nomad.G4'}
     args=[str(engine/'Binaries/Mac/UnrealEditor-Cmd'),str(project),
@@ -83,6 +85,23 @@ def main():
             args+=['-OpsQA']
         else:
             args+=['-'+kind.capitalize()+'Output='+str(report.parent)]
+        if engine_args.capture:
+            view=report.parent/(report.name+'-frames')
+            view.mkdir(parents=True)
+            args=[a for a in args if a not in ('-nullrhi','-fps=30') and not a.startswith('-ExecCmds=')]
+            rendering=('DisableAllScreenMessages,Odyssey.Debug.Overlay 0,r.DynamicGlobalIlluminationMethod 0,'
+                       'r.ReflectionMethod 0,r.Streaming.MipBias 0,r.Streaming.PoolSize 620,r.ScreenPercentage 100,'
+                       'r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0,r.Shadow.Virtual.OnePassProjection.MaxLightsPerPixel 32,'
+                       'r.Shadow.Virtual.ResolutionLodBiasDirectional 0,r.Shadow.Virtual.ResolutionLodBiasLocal 2,'
+                       'r.Shadow.Virtual.AllowScreenOverflowMessages 0,')
+            args+=['-RenderOffscreen','-windowed','-ResX=1280','-ResY=720','-ForceRes','-fps=24','-corelimit=6',
+                   '-NoPython','-NoTutorial','-NoAnalytics','-NoAutoSDK','-OpsShots','-OpsOutput='+str(view),
+                   '-ini:Engine:[/Script/Engine.AutomationTestSettings]:DefaultInteractiveFramerate=0.5',
+                   '-ini:Engine:[/Script/Engine.AutomationTestSettings]:DefaultInteractiveFramerateDuration=1',
+                   '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=7',
+                   '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreadsDuringGame=7',
+                   '-ExecCmds='+rendering+'Automation RunTests '+tests[kind]]
+            print('Frames',view,flush=True)
         print('Report',report,flush=True)
     with tempfile.TemporaryDirectory(prefix='FieldQA_',dir=p/'Plugins') as folder, tempfile.TemporaryDirectory(prefix='od-flight-') as paths:
         # Unreal parses some report arguments before unescaping spaces. A directory
@@ -96,6 +115,8 @@ def main():
         results=json.loads((report/'index.json').read_bytes())['tests']
         if len(results)!=1 or results[0]['state']!='Success' or results[0]['errors']:
             raise SystemExit('Automation failed. Inspect '+str(report))
+        if engine_args.capture and len(list(view.glob('[0-9][0-9]_*.png')))!=13:
+            raise SystemExit('Missing gameplay captures. Inspect '+str(view))
         print(tests[kind],results[0]['state'])
 
 if __name__=='__main__':

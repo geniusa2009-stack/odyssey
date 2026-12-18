@@ -1,0 +1,422 @@
+{
+  "world": "/Game/Region01/L_Horizon",
+  "engine": "5.8.4",
+  "target": "Mac arm64 UnrealEditor-Cmd -game",
+  "Android": "NOT VERIFIED",
+  "tests": [
+    {
+      "fullTestPath": "Odyssey.Planet.FirstHorizon",
+      "state": "Success",
+      "dateTime": "2026.12.18-16.27.35",
+      "duration": 34.926612854003906,
+      "warnings": 15,
+      "errors": 0,
+      "rhi": "NullRHI",
+      "warning_sources": {
+        "LogHttp": 10,
+        "LogOdysseyGameplay": 1,
+        "LogUObjectGlobals": 4
+      },
+      "map": "/Game/Region01/L_Horizon",
+      "checks": [
+        "base.solar_comms_lab",
+        "campaign.first_horizon",
+        "cargo.expedition",
+        "cave.articulation",
+        "cave.clearance",
+        "cave.shadow",
+        "comms.forward",
+        "comms.repeater",
+        "crew.repair",
+        "crew.six",
+        "discovery.aerial",
+        "energy.charging",
+        "energy.range",
+        "event.sensor",
+        "explorer.aboard",
+        "explorer.landing_program",
+        "explorer.reconnect",
+        "explorer.select_site",
+        "explorer.touchdown",
+        "map.survey",
+        "outpost.online",
+        "partition.cells",
+        "partition.enabled",
+        "partition.release",
+        "partition.research",
+        "pcg.surface",
+        "persistence.horizon",
+        "persistence.pilot",
+        "persistence.reopened",
+        "return.convoy",
+        "science.assay_site",
+        "science.recovered",
+        "science.unlock",
+        "time.night",
+        "time.sunrise",
+        "vehicles.convoy",
+        "vehicles.lead",
+        "weather.attenuation",
+        "weather.interference",
+        "weather.storm",
+        "weather.thermal"
+      ],
+      "result": [
+        "HORIZON_RESULT 41 checks / 24 tiles rising to 28 / 6094 scatter / altitude 18.4 m / shelf 51.0 cm / 467.3 s"
+      ],
+      "steps": [
+        {
+          "phase": "0",
+          "status": "5.3 phase=0 step=0 N 1300 M 0 S 2500 0 sig 0.94 A 350 51 0 L 48000 landed 0 pc OdysseyExplorer_0 | crew V(X=1015.00, Y=-710.00, Z=92.15) V(X=1280.00, Y=-710.00, Z=92.15) | 50/55 wear 0 blocked 000 | pcg 2277 |  "
+        },
+        {
+          "phase": "1",
+          "status": "9.6 phase=1 step=0 N 1300 M 0 S 2500 0 sig 0.94 A 350 51 0 L 47999 landed 0 pc OdysseyExplorer_0 | crew V(X=1015.00, Y=-710.00, Z=92.15) V(X=1280.00, Y=-710.00, Z=92.15) | 52/55 wear 0 blocked 000 | pcg 5287 |  "
+        },
+        {
+          "phase": "2",
+          "status": "35.4 phase=2 step=2 N 1300 M 0 S 2500 0 sig 0.94 A 350 51 0 L 612 landed 1 pc OdysseyExplorer_0 | crew V(X=1016.44, Y=-708.24, Z=92.15) V(X=1278.61, Y=-711.80, Z=92.15) | 53/55 wear 0 blocked 000 | pcg 6094 | Load next rail "
+        },
+        {
+          "phase": "4",
+          "status": "46.2 phase=4 step=4 N 1300 M 0 S 2500 0 sig 0.94 A 350 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=1424.00, Y=76.00, Z=190.00) V(X=1244.70, Y=-758.39, Z=92.15) | 53/55 wear 0 blocked 000 | pcg 6094 | Launch MANTIS "
+        },
+        {
+          "phase": "5",
+          "status": "129.9 phase=5 step=5 N 37783 M 36648 S 38826 0 sig 0.32 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=37907.39, Y=76.00, Z=190.00) V(X=31087.99, Y=384.28, Z=92.15) | 55/55 wear 0 blocked 000 | pcg 6094 | Place next module "
+        },
+        {
+          "phase": "7",
+          "status": "144.8 phase=7 step=7 N 37783 M 36648 S 38826 0 sig 0.78 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=37740.39, Y=-413.00, Z=92.15) V(X=36403.40, Y=587.81, Z=92.15) | 80/58 wear 0 blocked 000 | pcg 6094 | Deploy repeater Clear to deploy"
+        },
+        {
+          "phase": "8",
+          "status": "158.0 phase=8 step=8 N 37783 M 36648 S 39954 0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=37740.39, Y=-413.00, Z=92.15) V(X=36569.37, Y=676.78, Z=92.15) | 81/58 wear 0 blocked 000 | pcg 6094 | Sample cold trap Clear to deploy"
+        },
+        {
+          "phase": "9",
+          "status": "179.7 phase=9 step=9 N 37783 M 36648 S 41918 -0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=37742.67, Y=-412.89, Z=92.15) V(X=36569.37, Y=670.13, Z=92.15) | 81/58 wear 2 blocked 000 | pcg 6094 | Engineer en route   /   hold position Clear to deploy"
+        },
+        {
+          "phase": "10",
+          "status": "199.5 phase=10 step=10 N 37783 M 36648 S 41918 -0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=41882.52, Y=-199.59, Z=92.10) V(X=36569.37, Y=669.86, Z=92.15) | 81/58 wear 1 blocked 000 | pcg 6094 | Recover core Clear to deploy"
+        },
+        {
+          "phase": "11",
+          "status": "255.1 phase=11 step=11 N 37783 M 35917 S 41918 -0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=41882.52, Y=-199.59, Z=92.10) V(X=36051.62, Y=-543.35, Z=92.15) | 82/58 wear 1 blocked 000 | pcg 6094 | Connected   /   charging Clear to deploy"
+        },
+        {
+          "phase": "12",
+          "status": "269.1 phase=12 step=12 N 37783 M 35916 S 41918 -0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=38605.17, Y=-794.66, Z=92.15) V(X=38553.70, Y=-879.97, Z=92.15) | 76/58 wear 1 blocked 000 | pcg 6094 | Follow return Clear to deploy"
+        },
+        {
+          "phase": "14",
+          "status": "448.4 phase=14 step=12 N 1321 M 25 S 2526 0 sig 0.70 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=1121.51, Y=-761.35, Z=92.15) V(X=1378.54, Y=-763.27, Z=92.15) | 80/58 wear 1 blocked 000 | pcg 6094 | Science team   /   assay requested Clear to deploy"
+        },
+        {
+          "phase": "15",
+          "status": "467.3 phase=15 step=13 N 1321 M 25 S 2526 0 sig 0.94 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=-2579.03, Y=510.57, Z=92.15) V(X=-2313.94, Y=417.05, Z=92.15) | 85/58 wear 1 blocked 000 | pcg 6094 | First Horizon filed   /   Delta survey open Clear to deploy"
+        }
+      ]
+    },
+    {
+      "fullTestPath": "Odyssey.Planet.FirstHorizon",
+      "state": "Success",
+      "dateTime": "2026.12.18-16.32.18",
+      "duration": 124.1889419555664,
+      "warnings": 19,
+      "errors": 0,
+      "rhi": "Metal",
+      "warning_sources": {
+        "LogHttp": 18,
+        "LogOdysseyGameplay": 1
+      },
+      "map": "/Game/Region01/L_Horizon",
+      "checks": [
+        "base.solar_comms_lab",
+        "campaign.first_horizon",
+        "cargo.expedition",
+        "cave.articulation",
+        "cave.clearance",
+        "cave.shadow",
+        "comms.forward",
+        "comms.repeater",
+        "crew.repair",
+        "crew.six",
+        "discovery.aerial",
+        "energy.charging",
+        "energy.range",
+        "event.sensor",
+        "explorer.aboard",
+        "explorer.landing_program",
+        "explorer.reconnect",
+        "explorer.select_site",
+        "explorer.touchdown",
+        "map.survey",
+        "outpost.online",
+        "partition.cells",
+        "partition.enabled",
+        "partition.release",
+        "partition.research",
+        "pcg.surface",
+        "persistence.horizon",
+        "persistence.pilot",
+        "persistence.reopened",
+        "return.convoy",
+        "science.assay_site",
+        "science.recovered",
+        "science.unlock",
+        "time.night",
+        "time.sunrise",
+        "vehicles.convoy",
+        "vehicles.lead",
+        "weather.attenuation",
+        "weather.interference",
+        "weather.storm",
+        "weather.thermal"
+      ],
+      "result": [
+        "HORIZON_RESULT 41 checks / 24 tiles rising to 28 / 8711 scatter / altitude 18.1 m / shelf 51.0 cm / 469.5 s"
+      ],
+      "steps": [
+        {
+          "phase": "0",
+          "status": "5.8 phase=0 step=0 N 1300 M 0 S 2500 0 sig 0.94 A 350 51 0 L 48000 landed 0 pc OdysseyExplorer_0 | crew V(X=1015.00, Y=-710.00, Z=92.15) V(X=1280.00, Y=-710.00, Z=92.15) | 50/55 wear 0 blocked 000 | pcg 2821 |  "
+        },
+        {
+          "phase": "1",
+          "status": "10.8 phase=1 step=0 N 1300 M 0 S 2500 0 sig 0.94 A 350 51 0 L 47999 landed 0 pc OdysseyExplorer_0 | crew V(X=1015.00, Y=-710.00, Z=92.15) V(X=1280.00, Y=-710.00, Z=92.15) | 52/55 wear 0 blocked 000 | pcg 6366 |  "
+        },
+        {
+          "phase": "2",
+          "status": "36.5 phase=2 step=2 N 1300 M 0 S 2500 0 sig 0.94 A 350 51 0 L 612 landed 1 pc OdysseyExplorer_0 | crew V(X=1017.25, Y=-707.24, Z=92.15) V(X=1277.82, Y=-712.81, Z=92.15) | 53/55 wear 0 blocked 000 | pcg 8693 | Load next rail "
+        },
+        {
+          "phase": "4",
+          "status": "47.3 phase=4 step=4 N 1300 M 0 S 2500 0 sig 0.94 A 350 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=1424.00, Y=76.00, Z=190.00) V(X=1239.75, Y=-761.94, Z=92.15) | 53/55 wear 0 blocked 000 | pcg 8693 | Launch MANTIS "
+        },
+        {
+          "phase": "5",
+          "status": "130.7 phase=5 step=5 N 37790 M 36568 S 38826 0 sig 0.32 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=37913.58, Y=76.00, Z=190.00) V(X=30956.16, Y=377.12, Z=92.15) | 55/55 wear 0 blocked 000 | pcg 8688 | Place next module "
+        },
+        {
+          "phase": "7",
+          "status": "146.3 phase=7 step=7 N 37790 M 36568 S 38826 0 sig 0.78 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=37746.58, Y=-413.00, Z=92.15) V(X=36474.48, Y=694.34, Z=92.15) | 80/58 wear 0 blocked 000 | pcg 2958 | Deploy repeater Clear to deploy"
+        },
+        {
+          "phase": "8",
+          "status": "159.7 phase=8 step=8 N 37790 M 36568 S 39959 0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=37746.58, Y=-413.00, Z=92.15) V(X=36488.44, Y=682.54, Z=92.15) | 81/58 wear 0 blocked 000 | pcg 8695 | Sample cold trap Clear to deploy"
+        },
+        {
+          "phase": "9",
+          "status": "181.5 phase=9 step=9 N 37790 M 36568 S 41915 -0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=37750.13, Y=-412.83, Z=92.15) V(X=36488.44, Y=670.28, Z=92.15) | 81/58 wear 2 blocked 000 | pcg 8802 | Engineer en route   /   hold position Clear to deploy"
+        },
+        {
+          "phase": "10",
+          "status": "201.2 phase=10 step=10 N 37790 M 36567 S 41915 -0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=41879.18, Y=-200.58, Z=92.15) V(X=36488.44, Y=669.74, Z=92.15) | 81/58 wear 1 blocked 000 | pcg 8802 | Recover core Clear to deploy"
+        },
+        {
+          "phase": "11",
+          "status": "257.3 phase=11 step=11 N 37790 M 35913 S 41915 -0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=41879.18, Y=-200.58, Z=92.15) V(X=36042.52, Y=-544.94, Z=92.15) | 82/58 wear 1 blocked 000 | pcg 8802 | Connected   /   charging Clear to deploy"
+        },
+        {
+          "phase": "12",
+          "status": "271.3 phase=12 step=12 N 37789 M 35913 S 41915 -0 sig 0.88 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=38607.80, Y=-792.83, Z=92.15) V(X=38530.65, Y=-916.65, Z=92.15) | 76/58 wear 1 blocked 000 | pcg 8711 | Follow return Clear to deploy"
+        },
+        {
+          "phase": "14",
+          "status": "450.5 phase=14 step=12 N 1323 M 25 S 2526 0 sig 0.70 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=1120.71, Y=-761.34, Z=92.15) V(X=1378.76, Y=-764.37, Z=92.15) | 80/58 wear 1 blocked 000 | pcg 8711 | Science team   /   assay requested Clear to deploy"
+        },
+        {
+          "phase": "15",
+          "status": "469.5 phase=15 step=13 N 1323 M 25 S 2526 0 sig 0.94 A -276 51 0 L 610 landed 1 pc OdysseyExplorer_0 | crew V(X=-2596.91, Y=521.46, Z=92.15) V(X=-2331.42, Y=432.75, Z=92.15) | 85/58 wear 1 blocked 000 | pcg 8711 | First Horizon filed   /   Delta survey open Clear to deploy"
+        }
+      ]
+    },
+    {
+      "fullTestPath": "Odyssey.Surface.DeepSignal",
+      "state": "Success",
+      "dateTime": "2026.12.18-16.34.35",
+      "duration": 18.43380355834961,
+      "warnings": 9,
+      "errors": 0,
+      "rhi": "NullRHI",
+      "warning_sources": {
+        "LogOdysseyGameplay": 1,
+        "LogHttp": 8
+      },
+      "map": "/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice",
+      "checks": [
+        "MULE.cargo",
+        "MULE.convoy",
+        "MULE.follow",
+        "MULE.remote",
+        "MULE.spawn",
+        "MULE.unload",
+        "base.invalid",
+        "base.power",
+        "base.preview",
+        "base.snap",
+        "base.valid",
+        "cave.relay",
+        "cave.science",
+        "cave.shadow",
+        "cave.traversal",
+        "command.crew_data",
+        "command.live_map",
+        "command.mission_state",
+        "command.vehicle_data",
+        "crew.assign",
+        "crew.enter",
+        "crew.exit",
+        "crew.follow",
+        "crew.seat",
+        "crew.task",
+        "damage.apply",
+        "damage.degraded",
+        "damage.field_repair",
+        "damage.garage_repair",
+        "garage.charge",
+        "garage.detect",
+        "garage.diagnostics",
+        "garage.payload",
+        "garage.repair",
+        "integrated.deep_signal",
+        "missions.complete",
+        "missions.create",
+        "missions.event",
+        "missions.fail_recover",
+        "missions.progress",
+        "persistence.roundtrip"
+      ],
+      "result": [
+        "SURFACE_RESULT 41 checks / 51.0 cm shelf / 224.9 s"
+      ]
+    },
+    {
+      "fullTestPath": "Odyssey.Nomad.G4",
+      "state": "Success",
+      "dateTime": "2026.12.18-16.35.07",
+      "duration": 16.707744598388672,
+      "warnings": 8,
+      "errors": 0,
+      "rhi": "NullRHI",
+      "warning_sources": {
+        "LogHttp": 8
+      },
+      "map": "/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice",
+      "checks": [],
+      "result": []
+    },
+    {
+      "fullTestPath": "Odyssey.Mantis.G1",
+      "state": "Success",
+      "dateTime": "2026.12.18-16.35.40",
+      "duration": 10.728938102722168,
+      "warnings": 6,
+      "errors": 0,
+      "rhi": "NullRHI",
+      "warning_sources": {
+        "LogHttp": 6
+      },
+      "map": "/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice",
+      "checks": [],
+      "result": [
+        "MT_SCOUT ground 18.11 m hop 11.07 m height 2.33 m landed and exited"
+      ]
+    },
+    {
+      "fullTestPath": "Odyssey.Spider.G1",
+      "state": "Success",
+      "dateTime": "2026.12.18-16.36.05",
+      "duration": 20.599523544311523,
+      "warnings": 8,
+      "errors": 0,
+      "rhi": "NullRHI",
+      "warning_sources": {
+        "LogHttp": 8
+      },
+      "map": "/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice",
+      "checks": [],
+      "result": [
+        "SP_EXTREME 55.88 m 8 placements reboard to exit"
+      ]
+    }
+  ],
+  "evidence": {
+    "01_Sunrise.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "2403eb9ec3a58a38d826cd043603272bc419faac2ec82aae5e71f894ba901659"
+    },
+    "02_Night.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "15b3b33b32b0c0ed3e97e1f8d2ef3584eecb30439ea89e18ab1ca3c5587a972b"
+    },
+    "03_Nomad.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "75a71e2ca8a70713de1b11accb1c15aff5e4cfbff8a5d0921483170e97dca6b7"
+    },
+    "04_Mantis.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "f83b6cc59fc0c058f71bdd0f8eea881cd550f52243a7f6f8ca1bc6601159dfbf"
+    },
+    "05_Spider.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "9ca4648aed7fe22c8cdf12d762cea2c99aea9b5273f2f426efb7d5d31b279133"
+    },
+    "06_Mule.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "c98d5d09907c22cbf82fc625d43d0a8fabf71ad12a613eb908e439764790ce7d"
+    },
+    "07_Storm.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "0b226e5f6bbea5ba6cf74f194bb0229e8e9186228d3ecc53eabdb190b5b57c90"
+    },
+    "08_Outpost.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "70feedc7229bb7ddcd20fdf4ab4ce3a014e0c37b2fbdb3b683f501f0f992e020"
+    },
+    "09_Map.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "3b56626b525bfe95316ef186c4abdbe3595b53e4c6156f08864d82ed6817a7e2"
+    },
+    "10_Cave.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "28a76536b9635814bb6c340a044335a04a942207fbea0ec70a90971b00ed2551"
+    },
+    "11_Science.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "907c3e9407a4d5b9e7526e2f5e21237266c10dd2168f18760ee95ac0140f6d28"
+    },
+    "12_Approach.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "a552afa1578dee3805c55e8de983b1a94b19e21428b170c02fbd8b799b76911e"
+    },
+    "13_Horizon.png": {
+      "width": 1280,
+      "height": 720,
+      "sha256": "6801b2947c54fc6ed43624057917f2cd37121145d5db8ae7299f8e9f8733c740"
+    }
+  },
+  "totals": {
+    "distinct_checks": 85,
+    "automation_runs": 6,
+    "errors": 0,
+    "passed": 85
+  },
+  "base_commit": "ff7c35c98bfaceeb0713ff86cba2e68d562d2228",
+  "coverage": "First Horizon runs the same 41 checks in NullRHI and Metal. Count each once, plus 41 Deep Signal checks and three vehicle regression tests.",
+  "capture": "1280x720 offscreen Metal. Rendering is suspended between capture windows. No live performance or Android claim."
+}

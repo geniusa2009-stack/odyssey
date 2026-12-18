@@ -1,0 +1,30 @@
+{
+  "extent_metres": [
+    2048,
+    2048
+  ],
+  "grid_vertices": [
+    513,
+    513
+  ],
+  "levels_per_tile": [
+    64,
+    32,
+    16
+  ],
+  "elevation_metres": [
+    -117.064357,
+    155.78295500000002
+  ],
+  "tiles": 64,
+  "grid_cell_m": 256,
+  "loading_range_m": 520,
+  "tile_seam_max_error_m": 7.500000265281415e-07,
+  "route_m": 419.4,
+  "route_max_grade": 0.0,
+  "layers": [
+    "DL_Forward",
+    "DL_Research",
+    "DL_Storm"
+  ]
+}

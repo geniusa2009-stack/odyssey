@@ -252,4 +252,5 @@ bool FOdysseySurfaceJourney::RunTest(const FString&)
     ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Trip](){return Trip->Tick();}));
     return true;
 }
+#include "FirstHorizon.inl"
 #endif
