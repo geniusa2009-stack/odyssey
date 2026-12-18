@@ -91,7 +91,7 @@ void AOdysseySurfaceOperations::CrewTick(float Dt)
         if(C.Task==EFieldTask::Return)
         {
             // Egress around the outside of the shelter and its two power connectors.
-            const FVector Lane[]={{6770,-217,0},{6480,-1060,0},{3500,-1060,0}};
+            const FVector Lane[]={Far({6770,-217,0}),Far({6480,-1060,0}),Far({3500,-1060,0})};
             if(C.Leg<3)
             {
                 if(Walk(Lane[C.Leg],62)){++C.Leg;C.Think=0;}

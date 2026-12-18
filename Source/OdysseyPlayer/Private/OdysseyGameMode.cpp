@@ -51,7 +51,7 @@ void AOdysseyGameMode::BeginPlay()
 	AOdysseySurfaceComplex::SpawnIfWanted(GetWorld());
 	if (AOdysseySurfaceOperations::Enabled(GetWorld()))
 	{
-		auto* Ops=GetWorld()->SpawnActor<AOdysseySurfaceOperations>(AOdysseySurfaceOperations::Datum(),FRotator::ZeroRotator);
+		auto* Ops=GetWorld()->SpawnActor<AOdysseySurfaceOperations>(AOdysseySurfaceOperations::Planet(GetWorld())?FVector::ZeroVector:AOdysseySurfaceOperations::Datum(),FRotator::ZeroRotator);
 		Ops->Staff=[this](int I,FVector Point)->ACharacter*
 		{
 			FActorSpawnParameters Options;

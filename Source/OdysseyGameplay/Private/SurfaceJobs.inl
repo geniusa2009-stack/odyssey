@@ -2,7 +2,7 @@ void AOdysseySurfaceOperations::PrepareCave()
 {
     FRandomStream Stream(173);
     // Basalt horizon follows the same unit rock as the cavern. Keep the runway side open.
-    for(int I=0;I<28;++I)
+    for(int I=0;I<(Region.Active?0:28);++I)
     {
         const double A=(I*11.+61.)*UE_PI/180.;
         const bool RunwaySide=FMath::Sin(A)>0;
@@ -13,39 +13,45 @@ void AOdysseySurfaceOperations::PrepareCave()
         auto* Ridge=NewPiece(TEXT("Escarpment"),Center,FRotator(0,RunwaySide?0:I*47,0),Size);
         Ridge->SetCullDistance(40800);
     }
+    auto RockMesh=[&](FString Asset,FVector At,FRotator Rot=FRotator::ZeroRotator,FVector Scale=FVector::OneVector)
+    {
+        return NewPiece(Asset,Far(At),Rot,Scale);
+    };
+    auto Bulkhead=[&](FVector At,FVector Size){Solid(Far(At),Size);};
+    auto Light=[&](FVector At,FLinearColor Tint,float Power,float Radius){Lamp(Far(At),Tint,Power,Radius);};
     for(int I=0;I<12;++I)
     {
         const double X=7490+I*301, Half=(I==0 || I==5)?483:529;
         for(double Side:{-1.,1.})
         {
             const double Y=Side*(Half+279);
-            NewPiece(TEXT("LavaFlow"),{X,Y,262},FRotator(Stream.FRandRange(-9,9),Stream.FRandRange(-16,16),0),
+            RockMesh(TEXT("LavaFlow"),{X,Y,262},FRotator(Stream.FRandRange(-9,9),Stream.FRandRange(-16,16),0),
                      {7.8,6.4,Stream.FRandRange(8.75f,11.4f)});
-            Solid({X,Side*(Half+249),284},{339,498,684});
-            NewPiece(TEXT("LavaFlow"),{X+62,Y*1.57,204},FRotator(21,47,2),{10,8,8});
-            NewPiece(TEXT("LavaFlow"),{X,Side*(Half+52),40},FRotator(0,X,0),{2.8,1.7,2.5});
+            Bulkhead({X,Side*(Half+249),284},{339,498,684});
+            RockMesh(TEXT("LavaFlow"),{X+62,Y*1.57,204},FRotator(21,47,2),{10,8,8});
+            RockMesh(TEXT("LavaFlow"),{X,Side*(Half+52),40},FRotator(0,X,0),{2.8,1.7,2.5});
         }
-        NewPiece(TEXT("LavaFlow"),{X,0,748+Stream.FRandRange(-25,25)},FRotator(0,Stream.FRandRange(-5,5),2),{9,22,5.2});
+        RockMesh(TEXT("LavaFlow"),{X,0,748+Stream.FRandRange(-25,25)},FRotator(0,Stream.FRandRange(-5,5),2),{9,22,5.2});
     }
-    Solid({9170,0,711},{3770,1490,231});
-    Solid({10900,0,302},{250,1320,711});
-    NewPiece(TEXT("LavaFlow"),{11142,0,305},FRotator(0,30,0),{10,19,11});
+    Bulkhead({9170,0,711},{3770,1490,231});
+    if(!Region.Active)Bulkhead({10900,0,302},{250,1320,711});
+    if(!Region.Active)RockMesh(TEXT("LavaFlow"),{11142,0,305},FRotator(0,30,0),{10,19,11});
     for(auto Rock:{FVector(8380,-313,-51),FVector(8455,307,-65),FVector(8829,-319,-69),FVector(9220,319,-75)})
     {
         const double Radius=Rock.X<8400?71:Rock.X<8500?84:120;
         auto* Sphere=NewObject<USphereComponent>(this);
-        Sphere->SetupAttachment(RootComponent);Sphere->SetRelativeLocation(Rock);Sphere->InitSphereRadius(Radius);
+        Sphere->SetupAttachment(RootComponent);Sphere->SetRelativeLocation(Far(Rock));Sphere->InitSphereRadius(Radius);
         Sphere->SetCollisionProfileName(TEXT("BlockAllDynamic"));Sphere->RegisterComponent();
-        NewPiece(TEXT("LavaFlow"),Rock,FRotator(0,37,0),FVector(Radius*.0205));
+        RockMesh(TEXT("LavaFlow"),Rock,FRotator(0,37,0),FVector(Radius*.0205));
     }
     for(int I=0;I<19;++I)
-        NewPiece(TEXT("LavaFlow"),{10354.+Stream.RandRange(-90,90),136.+Stream.RandRange(-87,87),48.},FRotator(8,I*24,38),{.79,1.21,Stream.FRandRange(1.1f,3.8f)});
-    Lamp({10254,144,139},{.1,.56,.84},460,465);
-    Lamp({7690,274,370},{.42,.68,1},14300,850);
-    Lamp({8820,-287,334},{1,.61,.31},15800,796);
-    Lamp({9810,-354,318},{.52,.72,1},11500,680);
-    Lamp({7280,-314,279},{.64,.8,1},9100,623);
-    CoreBox=NewPiece(TEXT("Crate"),{10112,168,0},FRotator::ZeroRotator,{.19,.19,.19});
+        RockMesh(TEXT("LavaFlow"),{10354.+Stream.RandRange(-90,90),136.+Stream.RandRange(-87,87),48.},FRotator(8,I*24,38),{.79,1.21,Stream.FRandRange(1.1f,3.8f)});
+    Light({10254,144,139},{.1,.56,.84},460,465);
+    Light({7690,274,370},{.42,.68,1},14300,850);
+    Light({8820,-287,334},{1,.61,.31},15800,796);
+    Light({9810,-354,318},{.52,.72,1},11500,680);
+    Light({7280,-314,279},{.64,.8,1},9100,623);
+    CoreBox=RockMesh(TEXT("Crate"),{10112,168,0},FRotator::ZeroRotator,{.19,.19,.19});
     CoreBox->SetVisibility(false);
 }
 void AOdysseySurfaceOperations::DefineJobs()
@@ -91,6 +97,7 @@ void AOdysseySurfaceOperations::Advance(int Id)
 }
 FString AOdysseySurfaceOperations::Objective() const
 {
+    if(Region.Active && ActiveJob<=0)return HorizonAction();
     if(ActiveJob>0)return Jobs[ActiveJob].Objective;
     static const TCHAR* GuideText[]={
         TEXT("Unknown signal   /   accept Deep Signal"),TEXT("Assign expedition crew"),TEXT("Load both MULE rails"),
@@ -117,17 +124,23 @@ bool AOdysseySurfaceOperations::Event(EFieldEvent Kind,int I)
 void AOdysseySurfaceOperations::UpdateSurvey()
 {
     const auto P=Local(Scout());
-    const float Shadow=FMath::Clamp(float((P.X-7160.)/1050.),0.f,1.f);
+    const float Shadow=FMath::Clamp(float((P.X-Traverse-7160.)/1050.),0.f,1.f);
     Signal=FMath::Abs(P.Y)>1400?1.f:1-.94f*Shadow;
+    if(Region.Active)
+    {
+        for(int I=0;I<4;++I)Region.Links[I]=Coverage(Local(Fleet[I].Pawn));
+        Signal*=Region.Links[2];
+    }
     if(bRepeater && Beacon && FieldOps::Close(Beacon->GetRelativeLocation(),P,3050))Signal=FMath::Max(Signal,.88f);
     if(Incident==EFieldEvent::Radio)Signal*=.13f;
-    for(int I=0;I<4;++I)if(I!=2 || Signal>.18f) Fleet[I].LastFix=Local(Fleet[I].Pawn);
-    if(FieldOps::Close(P,FieldOps::Mouth,560))Discoveries.AddUnique(FieldOps::Mouth);
+    if(Region.Active)Region.Links[2]=Signal;
+    for(int I=0;I<4;++I)if(Region.Active?Region.Links[I]>.18f:(I!=2 || Signal>.18f)) Fleet[I].LastFix=Local(Fleet[I].Pawn);
+    if(FieldOps::Close(P,Mouth,560))Discoveries.AddUnique(Mouth);
 }
 bool AOdysseySurfaceOperations::DeployRepeater()
 {
     const FVector Pos=Local(Scout());
-    if(bRepeater || Signal>.65f || Pos.X<7560 || !Scout()->IsParkingBrakeOn() || Scout()->GetSpeedMs()>.12)return false;
+    if(bRepeater || Signal>.65f || Pos.X<Traverse+7560 || !Scout()->IsParkingBrakeOn() || Scout()->GetSpeedMs()>.12)return false;
     if(!Buildings.ContainsByPredicate([](const auto& B){return B.Kind==3 && B.State==EGridState::Online;}))return false;
     FVector At(Pos.X,-423,0);
     Beacon=NewPiece(TEXT("Relay"),At,FRotator::ZeroRotator,FVector(.32));
@@ -136,9 +149,9 @@ bool AOdysseySurfaceOperations::DeployRepeater()
 }
 bool AOdysseySurfaceOperations::Scan()
 {
-    if(Fleet[2].Alternate || !FieldOps::Close(Local(Scout()),FieldOps::Vein,310) || Signal<.25 || Fleet[2].Wear[2]>=2 ||
+    if(Fleet[2].Alternate || !FieldOps::Close(Local(Scout()),Vein,310) || Signal<.25 || Fleet[2].Wear[2]>=2 ||
         Scout()->SupportCount()<3 || Scout()->GetSpeedMs()>.14 || Scout()->Sounding(0,2)<-400)return false;
-    Discoveries.AddUnique(FieldOps::Vein);bSample=true;
+    Discoveries.AddUnique(Vein);bSample=true;
     CoreBox->SetVisibility(true);
     Notify(FString::Printf(TEXT("Geology logged   /   %.1f cm sounding"),Scout()->Sounding(0,2)));
     return true;
@@ -171,7 +184,8 @@ bool AOdysseySurfaceOperations::Dispatch()
         if(!Team.IsValidIndex(Seat) || !Team[Seat].Seated || Lead()->HatchFraction()>.001f || !Route(2,Mouth,5.6) || !Route(0,Camp,4.2))return false;
         Selected=1;Formation(0,1200,0);
         if(Fleet[1].Order!=EFieldOrder::Follow){Stop(0);Stop(2);return false;}
-        for(auto& C:Team)if(C.Role==EFieldRole::Scientist){C.Task=EFieldTask::Station;C.Target={6550,670,0};}
+        for(auto& C:Team)if(C.Role==EFieldRole::Scientist){C.Task=EFieldTask::Station;C.Target=Far({6550,670,0});}
+        if(Region.Active){Fleet[2].Cruise=7;Fleet[0].Cruise=5.1f;Fleet[1].Cruise=6.8f;}
         Step=4;break;
     case 5:
     {
@@ -184,7 +198,7 @@ bool AOdysseySurfaceOperations::Dispatch()
         if(Scout()->Mode()==AOdysseySpider::Terrain::Drive)Scout()->HandleAction(EOdysseyControlAction::ModeCycle);
         if(Scout()->Mode()==AOdysseySpider::Terrain::Active)Scout()->HandleAction(EOdysseyControlAction::ModeCycle);
         if(!Scout()->AreLightsOn())Scout()->HandleAction(EOdysseyControlAction::LightsToggle);
-        if(!Route(2,{7980,0,0},1.1))return false;
+        if(!Route(2,Far({7980,0,0}),1.1))return false;
         Step=7;break;
     case 7:
         if(!bRepeater && !DeployRepeater())return false;
@@ -192,6 +206,7 @@ bool AOdysseySurfaceOperations::Dispatch()
         Step=8;break;
     case 8:
         if(!Scan())return false;
+        if(Region.Active)Region.Science|=2;
         if(!Event(EFieldEvent::Sensor,2))return false;
         Step=9;break;
     case 9:return Repair(2,false);
@@ -199,8 +214,8 @@ bool AOdysseySurfaceOperations::Dispatch()
     {
         if(SiteJob>=0)return false;
         const int Id=Team.IndexOfByPredicate([](const auto& C){return C.Role==EFieldRole::Scientist && !C.Seated;});
-        if(Id<0 || !Route(1,{3890,0,0},2))return false;
-        SiteJob=Id;Assign(Id,2,EFieldTask::Recover,{10010,183,0},2);Work=0;
+        if(Id<0 || !Route(1,Far({3890,0,0}),2))return false;
+        SiteJob=Id;Assign(Id,2,EFieldTask::Recover,Far({10010,183,0}),2);Work=0;
         break;
     }
     case 11:return BeginReturn();
@@ -215,7 +230,7 @@ bool AOdysseySurfaceOperations::BeginReturn()
     for(int I=0;I<Team.Num();++I)if(Team[I].Role==EFieldRole::Scientist || Team[I].Role==EFieldRole::Engineer)
     {
         Assign(I,int(Team[I].Role),EFieldTask::Return,{820.+I*261.,-761.,0});
-        if(Local(Team[I].Body).X<5200)Team[I].Leg=2;
+        if(Local(Team[I].Body).X<Traverse+5200)Team[I].Leg=2;
     }
     bReturning=true;Step=12;Notify(Objective());return true;
 }
@@ -228,7 +243,7 @@ void AOdysseySurfaceOperations::UpdateWork(float Dt)
         Work+=Dt;
         if(Work<1.75)return;
         PickupPoint=Carrier()->GroundTarget(0)-GetActorLocation();
-        C.Target={6490,-286,0};C.Leg=1;
+        C.Target=Far({6490,-286,0});C.Leg=1;
     }
     if(C.Leg==1 || C.Leg==2)
     {
@@ -245,7 +260,7 @@ void AOdysseySurfaceOperations::UpdateWork(float Dt)
     }
     if(C.Leg==4 && Carrier()->Load(0).Locked)
     {
-        SiteJob=-1;Step=11;Notify(Objective());
+        SiteJob=-1;if(Region.Active){Region.Science|=4;Forecast(EHorizonWeather::Storm);}Step=11;Notify(Objective());
     }
 }
 void AOdysseySurfaceOperations::MissionTick(float Dt)
@@ -273,7 +288,7 @@ void AOdysseySurfaceOperations::MissionTick(float Dt)
             if(Carrier()->Load(0).Locked && Carrier()->Load(0).Id==TEXT("REC-04"))Advance(4);
             else if(Close(Local(Carrier()),D.Site,76) && Carrier()->HandleLoad(0,true,CoreBox->GetComponentLocation(),ESurfaceCargo::Science,TEXT("REC-04")))CoreBox->SetVisibility(false);
         }
-        if(ActiveJob==5 && Discoveries.Contains(Mouth))Advance(5);
+        if(ActiveJob==5 && (Region.Active && Region.Analyzed?Close(Local(Scout()),Jobs[5].Site,450):Discoveries.Contains(Mouth)))Advance(5);
         if(ActiveJob==6 && !Buildings[2].Fault)Advance(6);
         if(ActiveJob==7 && Close(Local(Lead()),D.Site,285) && Close(Local(Carrier()),D.Site,1560) &&
             Carrier()->Load(0).Locked && Carrier()->Load(0).Type==ESurfaceCargo::Container && Fleet[1].Order==EFieldOrder::Follow)Advance(7);
@@ -284,22 +299,33 @@ void AOdysseySurfaceOperations::MissionTick(float Dt)
     if(Step==2 && Carrier()->Load(0).Locked && Carrier()->Load(0).Type==ESurfaceCargo::Battery && Carrier()->Load(1).Locked && Carrier()->Load(1).Type==ESurfaceCargo::Relay && Seat>=0 && Team[Seat].Seated && Lead()->HatchFraction()<.001f)
     {Step=3;Notify(Objective());}
     if(Step==4 && Close(Local(Lead()),Camp,115) && Close(Local(Scout()),Mouth,125) &&
-        Close(Local(Carrier()),{4600,0,0},108) && Fleet[0].Order==EFieldOrder::Park && Fleet[2].Order==EFieldOrder::Park && Carrier()->GetSpeedMs()<.09)
+        Close(Local(Carrier()),Far({4600,0,0}),108) && Fleet[0].Order==EFieldOrder::Park && Fleet[2].Order==EFieldOrder::Park && Carrier()->GetSpeedMs()<.09)
     {
         Stop(1);Step=5;if(Seat>=0)Assign(Seat,1,EFieldTask::Exit,{},0);Notify(Objective());
     }
-    if(Step==5 && InBay(0) && Seat<0 && Lead()->HatchFraction()<.001){Step=6;Notify(Objective());}
+    if(Step==5 && (!Region.Active || (SurveyVisible(1) && Region.HasOutpost)) && InBay(0) && Seat<0 && Lead()->HatchFraction()<.001){Step=6;Notify(Objective());}
     if(Step==9 && Fleet[2].Wear[2]<2 && FieldTarget<0){Step=10;Notify(Objective());}
     if(Step==10)UpdateWork(Dt);
     if(Step==12)
     {
-        if(Local(Scout()).X<7170 && Scout()->Mode()==AOdysseySpider::Terrain::Crawl)
+        if(Local(Scout()).X<Traverse+7170 && Scout()->Mode()==AOdysseySpider::Terrain::Crawl)
         {
             for(int I=0;I<3;++I)Scout()->HandleAction(EOdysseyControlAction::ModeCycle);
             Fleet[2].Cruise=4;
         }
         if(Close(Local(Carrier()),Home,108) && Close(Local(Lead()),{1300,0,0},108) && Close(Local(Scout()),{2500,0,0},108) &&
             Fleet[0].Order==EFieldOrder::Park && Fleet[1].Order==EFieldOrder::Park && Fleet[2].Order==EFieldOrder::Park &&
-            Carrier()->Load(0).Locked && !Team.ContainsByPredicate([](const auto& C){return C.Task==EFieldTask::Return;}))Advance(0);
+            Carrier()->Load(0).Locked && !Team.ContainsByPredicate([](const auto& C){return C.Task==EFieldTask::Return;}))
+        {
+            if(Region.Active)
+            {
+                if(!Region.Recovered)
+                {
+                    Region.Recovered=true;Region.Science|=8;
+                    Notify(TEXT("Core at basin   /   send to the geology lab"));
+                }
+            }
+            else Advance(0);
+        }
     }
 }

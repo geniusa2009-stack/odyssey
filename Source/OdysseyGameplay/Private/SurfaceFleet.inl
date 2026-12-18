@@ -4,12 +4,12 @@ int FFieldVehicle::Damaged() const
 }
 bool AOdysseySurfaceOperations::Access(int I) const
 {
-    return Fleet.IsValidIndex(I) && Fleet[I].Pawn->IsControllable() && (I!=2 || Signal>.18f || Nearby(Local(Scout()),550));
+    return Fleet.IsValidIndex(I) && Fleet[I].Pawn->IsControllable() && (!Region.Active || Region.Links[I]>.18f || Nearby(Local(Fleet[I].Pawn),550)) && (I!=2 || Signal>.18f || Nearby(Local(Scout()),550));
 }
 bool AOdysseySurfaceOperations::Route(int I,const FVector& Dest,float Speed)
 {
-    if(!Access(I) || Dest.ContainsNaN() || Dest.X< -1920 || Dest.X>10400 || FMath::Abs(Dest.Y)>2860 ||
-        (I!=2 && Dest.X>7050 && FMath::Abs(Dest.Y)<1230) || InService==I || FieldTarget==I)return false;
+    if(!Access(I) || Dest.ContainsNaN() || (Region.Active ? (FMath::Abs(Dest.X)>96000 || FMath::Abs(Dest.Y)>96000) : (Dest.X< -1920 || Dest.X>10400 || FMath::Abs(Dest.Y)>2860)) ||
+        (I!=2 && Dest.X>7050+Traverse && Dest.X<16500+Traverse && FMath::Abs(Dest.Y)<1230) || InService==I || FieldTarget==I)return false;
     auto& F=Fleet[I];
     if(F.Pawn->IsOccupied() || (I==1 && (Carrier()->Busy() || Carrier()->bLockFault)) ||
         (I==0 && Lead()->HatchFraction()>.001f) || (I==3 && CastChecked<AOdysseyMantis>(F.Pawn)->GetPhase()!=AOdysseyMantis::Phase::Ground))return false;
@@ -91,7 +91,8 @@ void AOdysseySurfaceOperations::ConvoyTick(float Dt)
         const float Dir=V.Reverse?-1.f:1.f;
         V.Steer=FMath::Clamp(float(FMath::Atan2(D.Y,FMath::Max(62.,FMath::Abs(D.X)))*2.12),-1.f,1.f);
         float Cruise=V.Cruise;
-        if(Incident==EFieldEvent::Dust)Cruise*=.46f;
+        if(Region.Active)Cruise*=1-.32f*Region.Dust;
+        else if(Incident==EFieldEvent::Dust)Cruise*=.46f;
         if(FMath::Abs(V.Steer)>.57)Cruise=FMath::Min(Cruise,1.9f);
         if(Follow)
         {
@@ -121,12 +122,25 @@ void AOdysseySurfaceOperations::ConvoyTick(float Dt)
             const FVector Rel=P->GetActorRotation().UnrotateVector(Local(Other.Pawn)-Pos);
             if(FMath::Abs(Rel.Y)<560 && Rel.X*Dir>0 && Rel.X*Dir<910+FMath::Max(0.f,Forward*Dir)*32)V.Blocked=true;
         }
-        if(I!=2 && Pos.X>6840 && V.Speed>0 && FMath::Abs(Pos.Y)<1200)V.Blocked=true;
+        if(I!=2 && Pos.X>6840+Traverse && Pos.X<16500+Traverse && V.Speed>0 && FMath::Abs(Pos.Y)<1200)V.Blocked=true;
         if(Incident==EFieldEvent::Route && Pos.X>2950 && V.Speed>0)V.Blocked=true;
     }
 }
 bool AOdysseySurfaceOperations::Auto(const AOdysseyVehicleBase* Pawn,FOdysseyVehicleControls& C) const
 {
+    if(Region.Active && Region.ScoutSortie && Pawn==Fleet[3].Pawn && !Pawn->IsOccupied())
+    {
+        const auto* Air=CastChecked<AOdysseyMantis>(Pawn);
+        C.Clear();
+        if(Air->GetPhase()==AOdysseyMantis::Phase::VTOL)
+        {
+            C.Lift=Air->HeightAGL()<13?.88f:0;
+            const float X=Local(Air).X;
+            const float Error=(Region.ScoutHome?350.f:12100.f)-X;
+            C.Forward=FMath::Clamp(Error*.0012f,-.8f,.88f);
+        }
+        return true;
+    }
     for(const auto& V:Fleet)if(V.Pawn==Pawn && V.Order!=EFieldOrder::Park && !Pawn->IsOccupied())
     {
         C.Clear();
@@ -267,7 +281,17 @@ void AOdysseySurfaceOperations::ServiceTick(float Dt)
     {
         if(!InBay(InService)){InService=-1;Notify(TEXT("Service interrupted"));return;}
         auto* P=Fleet[InService].Pawn;
-        if(Charge)P->Fuel=FMath::Min(1.f,P->Fuel+.17f*Dt);
+        if(Charge)
+        {
+            if(Region.Active)
+            {
+                float& Reserve=Local(P).X>16000?Region.RemoteKWh:StoreKWh;
+                const float Cost[]={96.f,115.f,54.f,66.f};
+                const float Gain=FMath::Min3(.016f*Dt,1.f-P->Fuel,FMath::Max(0.f,Reserve-.5f)/Cost[InService]);
+                P->Fuel+=Gain;Reserve-=Gain*Cost[InService];
+            }
+            else P->Fuel=FMath::Min(1.f,P->Fuel+.17f*Dt);
+        }
         ServiceTime-=Dt;
         if(ServiceTime<=0)
         {

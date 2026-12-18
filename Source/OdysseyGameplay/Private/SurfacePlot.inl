@@ -35,8 +35,8 @@ Tile(.019,.035,.962,Building?.185f:.935f,Ink);
 Tile(.69,.224,.291,.684,Ink);
 Tile(.032,.065,.003,.045,Sky,1);
 Draw(.046,.058,TEXT("ODYSSEY"),Big,White);
-Draw(.195,.076,TEXT("S U R F A C E    /    C O M M A N D"),Small,Sky,.33);
-Draw(.535,.071,FString::Printf(TEXT("%s    /    %.0f kW reserve"),Alerts[int(Ops->Incident)],Ops->OutputKW-Ops->DemandKW),Small,Ops->Incident==EFieldEvent::None?Muted:Amber,.22);
+Draw(.195,.076,Ops->Region.Active?TEXT("P L A N E T A R Y    /    0 1"):TEXT("S U R F A C E    /    C O M M A N D"),Small,Sky,.33);
+Draw(.535,.071,Ops->Region.Active?FString::Printf(TEXT("%02d:%02d    /    %s    %.0f°C"),int(Ops->Region.Hours),int(Ops->Region.Hours*60)%60,*Ops->WeatherLabel(),Ops->Region.Temperature):FString::Printf(TEXT("%s    /    %.0f kW reserve"),Alerts[int(Ops->Incident)],Ops->OutputKW-Ops->DemandKW),Small,Ops->Incident==EFieldEvent::None?Muted:Amber,.22);
 Draw(.769,.071,FString::Printf(TEXT("LINK  %.0f%%"),Ops->Signal*100),Small,Ops->Signal>.5?Sky:Amber);
 Draw(.898,.07,TEXT("EXIT    ×"),Small,White);
 for(int I=0;I<5;++I)
@@ -49,6 +49,12 @@ if(!Building)
 {
     Draw(.046,.248,Ops->bCrewReady?Ops->Objective():TEXT("Waiting for crew check-in"),Body,White,.61);
     Tile(.048,.32,.613,.445,{.012,.037,.052,1},1);
+    if(Ops->Region.Active)
+    {
+#include "PlanetChart.inl"
+    }
+    else
+    {
     auto MapPoint=[&](FVector V)
     {
         return Point(.048+.613*FMath::Clamp((V.X+2100.)/13300.,0.,1.),.32+.445*FMath::Clamp((V.Y+3800.)/7600.,0.,1.));
@@ -111,6 +117,7 @@ if(!Building)
     Draw(.526,.342,Ops->bSample?TEXT("SEAM   /   LOGGED"):TEXT("UNKNOWN ECHO"),Small,Amber,.13);
     Draw(.058,.719,TEXT("10 m    +    Select map to plot"),Small,Muted);
     Draw(.466,.719,FString::Printf(TEXT("%02d modules   ·   %02d crew"),Ops->Buildings.Num(),Ops->Team.Num()),Small,Muted,.19);
+    }
     if(Page==4 || Page==3)
     {
         auto List=Ops->Diagnostics(Page==3?1:Ops->Selected);
@@ -135,7 +142,9 @@ if(!Building)
             Draw(X,.861,FString::Printf(TEXT("%.1f m/s    %.0f%%"),V.Pawn->GetSpeedMs(),100*V.Pawn->GetFuelFraction()),Small,Muted,.15);
         }
     }
-    if(Page==0 && Ops->ActiveJob<0 && Ops->Jobs.IsValidIndex(Ops->RowIndex))
+    if(Ops->Region.Active && Page==0 && Ops->Step<13)
+        Draw(.047,.917,FString::Printf(TEXT("FIRST HORIZON     /     %s    ·    PV %.1f kW    ·    %.1f kWh remote"),*Ops->ThermalLabel(),11*Ops->Region.Solar,Ops->Region.RemoteKWh),Small,Muted,.62);
+    else if(Page==0 && Ops->ActiveJob<0 && Ops->Jobs.IsValidIndex(Ops->RowIndex))
     {
         const auto& Brief=Ops->Jobs[Ops->RowIndex];
         Draw(.047,.917,FString::Printf(TEXT("%s    /    %s    /    %s    ·    +%d XP"),*Brief.Required,Roles[Brief.Crew],*Brief.Environment,Brief.Reward),Small,Muted,.62);
@@ -148,7 +157,7 @@ else
     Draw(.053,.822,Ops->Placement,Body,Ops->bValid?Leaf:Amber);
     Draw(.053,.869,FString::Printf(TEXT("%.1f m   /   %.1f m    ·    %.0f°"),Ops->Candidate.X/100,Ops->Candidate.Y/100,Ops->Orientation),Small,White);
 }
-Draw(.71,.25,Building?TEXT("PLACEMENT"):Page==0 && Ops->ActiveJob<0?TEXT("MISSION QUEUE"):Page==4?TEXT("SERVICE BAY"):TEXT("ACTIONS"),Small,Sky);
+Draw(.71,.25,Building?TEXT("PLACEMENT"):Ops->Region.Active && Page==0 && Ops->Step<13?TEXT("FLIGHT PLAN"):Page==0 && Ops->ActiveJob<0?TEXT("MISSION QUEUE"):Page==4?TEXT("SERVICE BAY"):TEXT("ACTIONS"),Small,Sky);
 auto Options=Ops->Menu();
 for(int I=0;I<Options.Num();++I)
 {

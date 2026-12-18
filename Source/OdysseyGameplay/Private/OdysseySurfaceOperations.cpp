@@ -1,11 +1,15 @@
 #include "OdysseySurfaceOperations.h"
 #include "OdysseyNomad.h"
+#include "OdysseyExplorer.h"
 #include "OdysseyInputRouter.h"
 #include "OdysseyTouchControls.h"
 #include "OdysseyMantis.h"
 #include "OdysseySpider.h"
 #include "OdysseySortieSubsystem.h"
 #include "OdysseySaveSubsystem.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Kismet/GameplayStatics.h"
+#endif
 #include "OdysseyPossessionManager.h"
 #include "OdysseyVehicleDefinition.h"
 #include "Components/StaticMeshComponent.h"
@@ -49,8 +53,8 @@ static const TCHAR* Cargo[]={TEXT("Stores"),TEXT("Battery"),TEXT("Science"),TEXT
 static const TCHAR* Damage[]={TEXT("Healthy"),TEXT("Degraded"),TEXT("Damaged"),TEXT("Failed")};
 static const TCHAR* Parts[]={TEXT("Wheel"),TEXT("Strut"),TEXT("Sensor"),TEXT("Battery"),TEXT("Door"),TEXT("Lift pod"),TEXT("Joint"),TEXT("Latch")};
 static const TCHAR* Incidents[]={TEXT("Clear"),TEXT("Sensor offline"),TEXT("Wheel fault"),TEXT("Grid loss"),TEXT("Loose load"),TEXT("Radio shadow"),TEXT("Road closed"),TEXT("Dust front")};
-static const FVector Camp(5800,0,0), Mouth(6850,0,0), Vein(9940,0,0), Home(0,0,0);
-static const TCHAR* MissionKey=TEXT("odyssey.surface.01");
+static const FVector Home(0,0,0);
+
 static FVector Footprint(int K,float Yaw)
 {
     FVector E=Units[K].Half;
@@ -68,7 +72,7 @@ AOdysseySurfaceOperations::AOdysseySurfaceOperations()
 }
 bool AOdysseySurfaceOperations::Enabled(UWorld* W)
 {
-    return W && (FParse::Param(FCommandLine::Get(),TEXT("SurfaceOps")) || W->URL.HasOption(TEXT("SurfaceOps")) ||
+    return W && (Planet(W) || FParse::Param(FCommandLine::Get(),TEXT("SurfaceOps")) || W->URL.HasOption(TEXT("SurfaceOps")) ||
         FCString::Atoi(W->URL.GetOption(TEXT("SurfaceOps="),TEXT("0")))==1);
 }
 FVector AOdysseySurfaceOperations::Datum(){return {28100,-12000,30};}
@@ -98,6 +102,7 @@ void AOdysseySurfaceOperations::BeginPlay()
     Super::BeginPlay();
     bQA=FParse::Param(FCommandLine::Get(),TEXT("OpsQA"));
     auto* W=GetWorld();
+    if(Planet(W))InitializeRegion();
     auto* N=FieldOps::One<AOdysseyNomad>(W);
     auto* S=FieldOps::One<AOdysseySpider>(W);
     auto* M=FieldOps::One<AOdysseyMantis>(W);
@@ -115,6 +120,7 @@ void AOdysseySurfaceOperations::BeginPlay()
     Add(N,TEXT("NOMAD"));Add(U,TEXT("MULE"));Add(S,TEXT("SPIDER"));Add(M,TEXT("MANTIS"));
     W->GetSubsystem<UOdysseySortieSubsystem>()->Operations=this;
     BuildField();DefineJobs();
+    if(Region.Active)SetupHorizon();
 }
 void AOdysseySurfaceOperations::EndPlay(const EEndPlayReason::Type Why)
 {
@@ -129,7 +135,6 @@ void AOdysseySurfaceOperations::Tick(float Dt)
     {
         if(!Staff || !OnFoot() || Clock<.75)return;
         auto* PC=Controller();
-        PC->GetPawn()->SetActorLocationAndRotation(WorldPoint({-218,-1370,111}),FRotator::ZeroRotator);
         PC->SetControlRotation({-8,0,0});
         for(int I=0;I<6;++I)
         {
@@ -138,9 +143,38 @@ void AOdysseySurfaceOperations::Tick(float Dt)
             C.Role=EFieldRole(I%5);
         }
         bStarted=true;
+        auto Apply=[this](const FOdysseySaveData& Data)
+        {
+            if(Data.CurrentMission==CheckpointName() && !Restore(Data.MissionStage))
+                Notify(TEXT("Unreadable checkpoint   /   starting at approach"));
+        };
         if(!bQA)
-            if(auto* SaveGame=UOdysseySaveSubsystem::Get(this))
-                if(SaveGame->GetData().CurrentMission==FieldOps::MissionKey)Restore(SaveGame->GetData().MissionStage);
+        {
+            if(auto* SaveGame=UOdysseySaveSubsystem::Get(this))Apply(SaveGame->GetData());
+        }
+#if WITH_DEV_AUTOMATION_TESTS
+        // World-travel automation reads only its own isolated fixture, never the player's slot.
+        else if(Region.Active)
+        {
+            FGuid Guid;
+            if(FGuid::ParseExact(GetWorld()->URL.GetOption(TEXT("OpsResume="),TEXT("")),EGuidFormats::Digits,Guid))
+            {
+                const FString Slot=TEXT("OdysseyHorizonTest_")+Guid.ToString();
+                auto* Checkpoint=Cast<UOdysseyPlayerSave>(UGameplayStatics::LoadGameFromSlot(Slot,0));
+                FOdysseySaveData Loaded;
+                if(Checkpoint && FOdysseySaveData::FromJson(Checkpoint->PayloadJson,Loaded))Apply(Loaded);
+            }
+        }
+#endif
+        // Restore may move the ship from its approach hold to either landing ellipse.
+        PC->GetPawn()->SetActorLocationAndRotation(Region.Active?Region.Ship->GetInteractionLocation():WorldPoint({-218,-1370,111}),FRotator::ZeroRotator);
+        if(Region.Active)
+        {
+            FText Reason;
+            auto* CrewControl=UOdysseyPossessionManager::FindFor(PC);
+            if(CrewControl && !CrewControl->EnterVehicle(Region.Ship,Reason))
+                UE_LOG(LogTemp,Warning,TEXT("HORIZON flight seat %s"),*Reason.ToString());
+        }
         Toggle(true);
     }
     Input();CrewTick(Dt);ConvoyTick(Dt);
@@ -152,6 +186,7 @@ void AOdysseySurfaceOperations::Tick(float Dt)
         bCrewReady=Team.Num()==6;
         for(int I=0;I<Team.Num();++I)bCrewReady&=Ready(Team[I].Body,I);
     }
+    if(Region.Active)PlanetTick(Period);
     Network(Period);ServiceTick(Period);MissionTick(Period);
     if(!bQA && Clock-LastSave>=8 && (bDirty || ActiveJob>=0))Save();
 }
@@ -161,3 +196,6 @@ void AOdysseySurfaceOperations::Tick(float Dt)
 #include "SurfaceJobs.inl"
 #include "SurfaceRecords.inl"
 #include "SurfaceCommand.inl"
+#include "PlanetBake.inl"
+#include "PlanetEnvironment.inl"
+#include "PlanetExpedition.inl"

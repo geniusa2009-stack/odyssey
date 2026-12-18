@@ -31,6 +31,12 @@ TArray<FString> AOdysseySurfaceOperations::Menu() const
     if(bPreview)return {TEXT("Confirm deployment"),TEXT("Rotate 90°"),bSnap?TEXT("Disconnect snap"):TEXT("Snap connectors"),TEXT("Shift west"),TEXT("Shift east"),TEXT("Shift north"),TEXT("Shift south"),TEXT("Cancel placement")};
     if(Tab==0)
     {
+        if(Region.Active && Step<13 && ActiveJob<=0)
+        {
+            return {HorizonAction(),!Region.Flight?FString(Region.Site?TEXT("LZ 02   /   south"):TEXT("LZ 01   /   north")):(bPaused?FString(TEXT("Resume convoy")):FString(TEXT("Hold convoy"))),
+                TEXT("Regroup followers"),TEXT("Fleet telemetry"),TEXT("Crew assignments"),TEXT("Logistics"),TEXT("Service"),
+                Region.Forecast?TEXT("Sector map"):TEXT("Regional map"),TEXT("Track operation")};
+        }
         if(ActiveJob<0)
         {
             for(const auto& J:Jobs)Items.Add(J.Title+(J.Status==EJobStatus::Complete?TEXT("   /   filed"):J.Status==EJobStatus::Failed?TEXT("   /   retry"):TEXT("")));
@@ -92,7 +98,30 @@ void AOdysseySurfaceOperations::Choose(int Row)
     }
     else if(Tab==0)
     {
-        if(ActiveJob<0){Ok=StartJob(Row);RowIndex=0;}
+        if(Region.Active && ActiveJob<=0 && Step<13)
+        {
+            if(Row==0)
+            {
+                const FString Previous=Report;
+                Ok=HorizonOrder();
+                if(!Ok)
+                {
+                    if(Previous==Report)Notify(bPreview?Placement:HorizonAction()+TEXT("   /   pending"));
+                    return;
+                }
+            }
+            else if(Row==1 && !Region.Flight){Region.Site=1-Region.Site;Jobs[0].Site=LandingSite();}
+            else if(Row==1)Convoy(!bPaused);
+            else if(Row==2)Convoy(false,true);
+            else if(Row<7)Page(Row-2);
+            else if(Row==7)Region.Forecast=1-Region.Forecast;
+            else
+            {
+                Selected=Region.ScoutSortie?3:Step>=6 && Step<11?2:Step==5 || Step==2?1:0;
+                Toggle(false);bWatching=true;
+            }
+        }
+        else if(ActiveJob<0){Ok=StartJob(Row);RowIndex=0;}
         else if(Row==0)
         {
             if(ActiveJob!=0){Pins={Jobs[ActiveJob].Site};Page(1);}
@@ -198,8 +227,10 @@ void AOdysseySurfaceOperations::Click(float X,float Y)
     if(X>=.696 && X<=.975 && Y>=.299 && Y<.885)Choose(int((Y-.299)/.065));
     if(!bPreview && X>.048 && X<.661 && Y>.32 && Y<.765)
     {
-        const FVector Point((X-.048)/.613*13300-2100,(Y-.32)/.445*7600-3800,0);
-        if(Pins.Num()>=8 || (Pins.Num()==3 && Pins[0]==FieldOps::Camp))Pins.Reset();
+        const double Width=Region.Active?(Region.Forecast?204800.:55000.):13300.;
+        const double Height=Region.Active?(Region.Forecast?204800.:27700.):7600.;
+        const FVector Point(((X-.048)/.613-.5)*Width+(Region.Active?(Region.Forecast?0:18700):4550),((Y-.32)/.445-.5)*Height,0);
+        if(Pins.Num()>=8 || (Pins.Num()==3 && Pins[0]==Camp))Pins.Reset();
         Pins.Add(Point);Notify(FString::Printf(TEXT("Waypoint  %02d    /    %.1f m, %.1f m"),Pins.Num(),Point.X/100,Point.Y/100));
     }
 }

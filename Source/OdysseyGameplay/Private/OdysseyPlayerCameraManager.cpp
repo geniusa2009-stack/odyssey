@@ -474,7 +474,7 @@ void AOdysseyPlayerCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float De
 		else if(Ops->bWatching && Ops->Fleet.IsValidIndex(Ops->Selected))
 		{
 			auto* Target=Ops->Fleet[Ops->Selected].Pawn;
-			const bool Tunnel=Ops->Selected==2 && Ops->Local(Target).X>6900;
+			const bool Tunnel=Ops->Selected==2 && Ops->Local(Target).X>Ops->Traverse+6900;
 			const FVector Aim=Target->GetActorLocation()+FVector(0,0,96);
 			FVector From=Aim+Target->GetActorRotation().RotateVector(Tunnel?FVector(-938,0,145):FVector(970,-1220,615));
 			FCollisionQueryParams Query(SCENE_QUERY_STAT(OpsMonitor),false,Target);

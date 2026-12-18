@@ -68,7 +68,7 @@ void AOdysseySurfaceOperations::BuildField()
     StartDeploy(7,{1540,1730,0},0,true);
     StartDeploy(1,{-550,2480,0},0,true);
     // The forward shelter has no supply or communications on arrival.
-    StartDeploy(6,FieldOps::Camp,0,true);
+    StartDeploy(6,Camp,0,true);
     StoreKWh=14;
     for(int I=0;I<2;++I)Pallets[I]=NewPiece(TEXT("Crate"),{88,I?414.:-414.,0});
     Status=Lamp({0,-1370,186},{.14,.72,1},480,398);
@@ -140,19 +140,20 @@ void AOdysseySurfaceOperations::Network(float Dt)
         {
             auto& B=Buildings[J];
             if(B.Build<1 || B.Fault)continue;
-            const float P=Units[B.Kind].KW*(B.Kind==2 && Incident==EFieldEvent::Dust?.2f:1.f);
+            const float P=Units[B.Kind].KW*(B.Kind==2?(Region.Active?Region.Solar:(Incident==EFieldEvent::Dust?.2f:1.f)):1.f);
             LoadKW+=FMath::Max(0.f,-P); PowerKW+=FMath::Max(0.f,P);
             Bank|=B.Kind==1; Uplink|=B.Kind==3;
             if(B.Kind==6 && InService>=0 && Close(B.At,Local(Fleet[InService].Pawn),490))LoadKW+=7;
         }
         OutputKW+=PowerKW; DemandKW+=LoadKW;
         const float Balance=PowerKW-LoadKW;
-        if(Bank)StoreKWh=FMath::Clamp(StoreKWh+Balance*Dt/3600,0.f,24.f);
+        float& Reserve=(Region.Active && Buildings[Root].At.X>16000)?Region.RemoteKWh:StoreKWh;
+        if(Bank)Reserve=FMath::Clamp(Reserve+Balance*Dt/3600,0.f,24.f);
         for(int J=0;J<Count;++J)if(Islands[J]==Root)
         {
             auto& B=Buildings[J];
             auto State=B.Fault?EGridState::Fault:PowerKW<=0 || (B.Kind==6 && !Uplink)?EGridState::Offline:
-                Balance<(Bank && StoreKWh>0?-4:0)?EGridState::Low:EGridState::Online;
+                Balance<(Bank && Reserve>0?-4:0)?EGridState::Low:EGridState::Online;
             if(B.State!=State)
             {
                 B.State=State;
@@ -221,7 +222,7 @@ bool AOdysseySurfaceOperations::Preview(int K,FVector P,float Yaw,bool Snap)
     Status->SetRelativeLocation(P+FVector(0,0,E.Z*2+30));
     Status->SetLightColor({1,.13,.03});Status->SetIntensity(1550);
     auto Reject=[this](const TCHAR* Reason){Placement=Reason;return false;};
-    if(Buildings.Num()>=48 || P.X-E.X< -2600 || P.X+E.X>7050 || FMath::Abs(P.Y)+E.Y>3310)return Reject(TEXT("Outside construction zone"));
+    if(Buildings.Num()>=48 || (Region.Active ? (FMath::Abs(P.X)+E.X>95000 || FMath::Abs(P.Y)+E.Y>95000) : (P.X-E.X< -2600 || P.X+E.X>7050 || FMath::Abs(P.Y)+E.Y>3310)))return Reject(TEXT("Outside construction zone"));
     auto Intersects=[&](FVector Point,FVector H)
     {
         return FMath::Abs(P.X-Point.X)<H.X+E.X+18 && FMath::Abs(P.Y-Point.Y)<H.Y+E.Y+18;
@@ -242,7 +243,7 @@ bool AOdysseySurfaceOperations::Preview(int K,FVector P,float Yaw,bool Snap)
         if(!GetWorld()->LineTraceSingleByChannel(Hit,W+FVector(0,0,400),W-FVector(0,0,150),ECC_Visibility,Q) ||
             Hit.ImpactNormal.Z<.985 || FMath::Abs(Hit.ImpactPoint.Z-W.Z)>9)return Reject(TEXT("Uneven or obstructed terrain"));
     }
-    if(FMath::Abs(P.Y)<E.Y+425 && P.X>3170 && P.X<6700 && K!=6 && K!=7)return Reject(TEXT("Keep SPIDER corridor clear"));
+    if(FMath::Abs(P.Y)<E.Y+425 && P.X>3170 && P.X<6700+Traverse && K!=6 && K!=7)return Reject(TEXT("Keep SPIDER corridor clear"));
     if(Slot(K)<0)return Reject(TEXT("Load matching freight"));
     const FVector Goal=Carrier()->GetActorTransform().InverseTransformPosition(WorldPoint(P));
     if(FMath::Abs(Goal.Y)<260 || !Close(Goal,{183.5,0,0},723))

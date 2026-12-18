@@ -1,4 +1,4 @@
-"""Launch Earth Command with Surface Operations on the local source build of UE 5.8.4.
+"""Launch Earth Command or Region 01 with Surface Operations on the local source build of UE 5.8.4.
 
 Only use this fallback for a source tree with the same active engine version,
 project build ID and precompiled plugin objects. Engine folders are read only.
@@ -48,7 +48,8 @@ def plugins(folder, engine):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--engine',type=Path,default=Path(os.environ.get('UE_ENGINE_DIR',default)))
-    parser.add_argument('--test',choices=['surface','spider','mantis','nomad'])
+    parser.add_argument('--horizon',action='store_true',help='Launch the planetary campaign')
+    parser.add_argument('--test',choices=['horizon','surface','spider','mantis','nomad'])
     engine_args=parser.parse_args()
     engine=engine_args.engine.expanduser().resolve()
     project=p/'Odyssey.uproject'
@@ -61,22 +62,24 @@ def main():
     if any((p/'Plugins').glob('FieldQA_*')):
         parser.error('Another Surface Operations test has a plugin overlay active.')
     kind=engine_args.test
-    tests={'surface':'Odyssey.Surface.DeepSignal','spider':'Odyssey.Spider.G1','mantis':'Odyssey.Mantis.G1','nomad':'Odyssey.Nomad.G4'}
+    horizon=kind=='horizon' or engine_args.horizon
+    if horizon and kind not in (None,'horizon'):parser.error('Select one map for each run.')
+    tests={'horizon':'Odyssey.Planet.FirstHorizon','surface':'Odyssey.Surface.DeepSignal','spider':'Odyssey.Spider.G1','mantis':'Odyssey.Mantis.G1','nomad':'Odyssey.Nomad.G4'}
     args=[str(engine/'Binaries/Mac/UnrealEditor-Cmd'),str(project),
-          '/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice?ExplorerGeneration=1?NomadGeneration=4',
+          ('/Game/Region01/L_Horizon' if horizon else '/Game/Earth/EarthCommand/Maps/L_EarthCommand_Slice')+'?ExplorerGeneration=1?NomadGeneration=4',
           '-game','-nop4','-noxr','-NoSaveConfig','-NoLiveCoding','-NoSourceControl','-NomadGeneration=4',
           '-ini:Game:[/Script/OdysseyBackend.OdysseyBackendSettings]:bOfflineDemo=True']
-    if kind is None or kind=='surface':
+    if kind is None or kind in ('horizon','surface'):
         args+=['-SurfaceOps']
     if kind:
-        report=p/'Saved/SurfaceQA'/('run-'+kind+'-'+str(os.getpid()))
-        args+=['-unattended','-NoSplash','-nosound','-benchmark','-fps=60','-nullrhi',
+        report=p/('Saved/PlanetQA' if horizon else 'Saved/SurfaceQA')/('run-'+kind+'-'+str(os.getpid()))
+        args+=['-unattended','-NoSplash','-nosound','-benchmark','-fps=30' if horizon else '-fps=60','-nullrhi',
                '-NoShaderWorker','-DDC=(ProjectPak,EnginePak,Local)','-NoRestoreOpenAssetTabs',
                '-NoAssetRegistryCache','-NoAssetRegistryCacheWrite',
                '-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=False',
                '-ExecCmds=Automation RunTests '+tests[kind],'-TestExit=Automation Test Queue Empty',
                '-abslog='+str(report.with_suffix('.log')),'-ReportExportPath='+str(report)]
-        if kind=='surface':
+        if kind in ('surface','horizon'):
             args+=['-OpsQA']
         else:
             args+=['-'+kind.capitalize()+'Output='+str(report.parent)]
@@ -88,7 +91,7 @@ def main():
         short.symlink_to(p)
         args=[a.replace(str(p),str(short)) for a in args]
         plugins(folder,engine)
-        sp.run(args,check=True,cwd=p,timeout=600 if kind else None)
+        sp.run(args,check=True,cwd=p,timeout=1250 if horizon and kind else 600 if kind else None)
     if kind:
         results=json.loads((report/'index.json').read_bytes())['tests']
         if len(results)!=1 or results[0]['state']!='Success' or results[0]['errors']:

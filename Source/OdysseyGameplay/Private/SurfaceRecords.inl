@@ -12,11 +12,15 @@ struct FCheckpoint
     struct FCar {FVector At;float Heading=0,Energy=0;int Damage[8]={};bool Alternate=false;};
     struct FPerson {FVector At,Dest;int Role=0,Duty=0,Assignment=-1;};
     FCar Cars[4];FPerson Crew[6];int Consignment[2]={-1,-1},Status[9]={};
+    float Hour=0,Age=0,Dust=0,Aux=0,Exposure=0,Analysis=0;
+    int Weather=0,Science=0,Intel=0,Site=0;
+    bool Charged=false,Recovered=false,Analyzed=false;
+    TArray<FIntPoint> Cells;
     FString Labels[2];TArray<FPad> Pads;TArray<FVector> Known;
     bool Transfer(FArchive& A)
     {
         A<<Version<<Stage<<Job<<Score<<Kits<<Count<<Fault<<Reserve<<Sample<<Relay<<BeaconAt;
-        if(A.IsError() || Version!=3 || Stage<0 || Stage>13 || Job< -1 || Job>8 || Fault<0 || Fault>7)return false;
+        if(A.IsError() || (Version!=3 && Version!=4) || Stage<0 || Stage>13 || Job< -1 || Job>8 || Fault<0 || Fault>7)return false;
         for(auto& C:Cars)
         {
             A<<C.At<<C.Heading<<C.Energy<<C.Alternate;
@@ -53,6 +57,17 @@ struct FCheckpoint
         N=Known.Num();A<<N;if(N<0 || N>48)return false;
         if(A.IsLoading())Known.SetNum(N);
         for(auto& V:Known){A<<V;if(V.ContainsNaN())return false;}
+        if(Version==4)
+        {
+            A<<Hour<<Age<<Dust<<Aux<<Exposure<<Analysis<<Weather<<Science<<Intel<<Site<<Charged<<Recovered<<Analyzed;
+            if(!(Hour>=0 && Hour<24 && Age>=0 && Age<1e7 && Dust>=0 && Dust<=1 && Aux>=0 && Aux<=24 &&
+                 Exposure>=0 && Exposure<=1 && Analysis>=0 && Analysis<100 && Weather>=0 && Weather<=5 &&
+                 Site>=0 && Site<2 && Science>=0 && Science<=63 && Intel>=0 && Intel<2048))return false;
+            N=Cells.Num();A<<N;
+            if(N<0 || N>2500)return false;
+            if(A.IsLoading())Cells.SetNum(N);
+            for(auto& XY:Cells){A<<XY.X<<XY.Y;if(XY.X<-26 || XY.X>26 || XY.Y<-26 || XY.Y>26)return false;}
+        }
         return !A.IsError();
     }
 };
@@ -60,6 +75,14 @@ struct FCheckpoint
 FString AOdysseySurfaceOperations::Snapshot() const
 {
     FieldOps::FCheckpoint S;
+    if(Region.Active)
+    {
+        S.Version=4;S.Hour=Region.Hours;S.Age=Region.WeatherAge;S.Dust=Region.Dust;S.Aux=Region.RemoteKWh;
+        S.Exposure=Region.Exposure;S.Weather=int(Region.Weather);S.Science=Region.Science;S.Site=Region.Site;
+        S.Charged=Region.Charged;S.Recovered=Region.Recovered;S.Analyzed=Region.Analyzed;S.Analysis=Region.Analysis;
+        S.Cells=Region.Known.Array();
+        for(int I=0;I<Region.Survey.Num();++I)if(SurveyVisible(I))S.Intel|=1<<I;
+    }
     S.Stage=Step;S.Job=ActiveJob;S.Score=XP;S.Kits=Supply;S.Count=Completed;S.Fault=int(Incident);S.Reserve=StoreKWh;
     S.Sample=bSample;S.Relay=bRepeater;S.Known=Discoveries;
     if(Beacon)S.BeaconAt=Beacon->GetRelativeLocation();
@@ -89,8 +112,20 @@ bool AOdysseySurfaceOperations::Restore(const FString& Record)
     if(Record.Len()>24576 || !FBase64::Decode(Record,Bytes) || Bytes.Num()<256)return false;
     FMemoryReader Reader(Bytes);
     FieldOps::FCheckpoint S;
-    if(!S.Transfer(Reader) || !Reader.AtEnd() || S.Pads.Num()<Buildings.Num())return false;
+    if(!S.Transfer(Reader) || (S.Version==4)!=Region.Active || !Reader.AtEnd() || S.Pads.Num()<Buildings.Num())return false;
     for(int I=0;I<Buildings.Num();++I)if(Buildings[I].Kind!=S.Pads[I].Kind || !Buildings[I].At.Equals(S.Pads[I].At))return false;
+    if(Region.Active)
+    {
+        Region.Hours=S.Hour;Region.WeatherAge=S.Age;Region.Dust=S.Dust;Region.RemoteKWh=S.Aux;
+        Region.Exposure=S.Exposure;Region.Weather=EHorizonWeather(S.Weather);Region.Science=S.Science;Region.Site=S.Site;
+        Region.Charged=S.Charged;Region.Recovered=S.Recovered;Region.Analyzed=S.Analyzed;Region.Analysis=S.Analysis;
+        Region.Known.Reset();for(auto& Cell:S.Cells)Region.Known.Add(Cell);
+        for(int I=0;I<Region.Survey.Num();++I)Region.Survey[I].Found=(S.Intel&(1<<I))!=0;
+        if(Region.Analyzed){Jobs[5].Site=Region.Survey[8].Location;Jobs[5].Title=TEXT("Delta transect");Jobs[5].Objective=TEXT("Survey the eastern outcrop");}
+        if(!Region.Landing)RestoreShip();
+        Jobs[0].Site=Camp;
+        Daylight(0);
+    }
     Step=S.Stage;ActiveJob=S.Job;XP=S.Score;Supply=S.Kits;Completed=S.Count;Incident=EFieldEvent(S.Fault);
     StoreKWh=S.Reserve;Discoveries=S.Known;bSample=S.Sample;bRepeater=S.Relay;
     for(int I=0;I<S.Pads.Num();++I)
@@ -143,14 +178,14 @@ bool AOdysseySurfaceOperations::Restore(const FString& Record)
 void AOdysseySurfaceOperations::Save()
 {
     LastSave=Clock;
-    if(bQA || !bStarted || !IsValid(Carrier()) || Carrier()->Busy() || Waiting>=0 || InService>=0 || SiteJob>=0 || FieldTarget>=0 ||
+    if((Region.Active && (!Region.Landing || Region.ScoutSortie)) || bQA || !bStarted || !IsValid(Carrier()) || Carrier()->Busy() || Waiting>=0 || InService>=0 || SiteJob>=0 || FieldTarget>=0 ||
        Team.ContainsByPredicate([](const auto& C){return !IsValid(C.Body) || C.Task==EFieldTask::Board || C.Task==EFieldTask::Exit;}) ||
        Fleet.ContainsByPredicate([](const auto& V){return !IsValid(V.Pawn) || V.Order!=EFieldOrder::Park || V.Pawn->GetSpeedMs()>.16;}) ||
        Buildings.ContainsByPredicate([](const auto& B){return B.Build<1;}))return;
     const FString Data=Snapshot();
     if(!Data.IsEmpty())if(auto* SaveGame=UOdysseySaveSubsystem::Get(this))
     {
-        SaveGame->SetMission(FieldOps::MissionKey,Data);
+        SaveGame->SetMission(CheckpointName(),Data);
         bDirty=false;
     }
 }

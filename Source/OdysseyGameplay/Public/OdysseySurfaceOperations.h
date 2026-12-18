@@ -5,6 +5,45 @@
 
 class ACharacter;
 class UPointLightComponent;
+class AOdysseyExplorer;
+class UDirectionalLightComponent;
+class USkyLightComponent;
+class UExponentialHeightFogComponent;
+class UAudioComponent;
+class UNiagaraComponent;
+class UPCGComponent;
+class UInstancedStaticMeshComponent;
+
+enum class EHorizonWeather : uint8 { Clear, Drift, Storm, Static, Haze, Thermal };
+struct FHorizonSurvey
+{
+    FString Name;
+    FVector Location;
+    float Range;
+    bool Found=false;
+};
+struct FHorizonRegion
+{
+    bool Active=false,Flight=false,Landing=false,Recovered=false,Analyzed=false,Charged=false;
+    bool ScoutSortie=false,ScoutHome=false,LowPower=false,HasOutpost=false,Sheltering=false;
+    int Site=0,Forecast=0,Science=0,Grains=0,LayerMask=-1;
+    float Hours=5.95f,Dust=0,Temperature=1,Solar=0,WeatherAge=0,RemoteKWh=10,Exposure=0;
+    float Analysis=0,Update=0,FlightTime=0,PeakAGL=0,ChargeStart=0;
+    float Links[4]={1,1,1,1};
+    EHorizonWeather Weather=EHorizonWeather::Clear;
+    TArray<FHorizonSurvey> Survey;
+    TSet<FIntPoint> Known;
+    TSet<FIntPoint> Scatter;
+    AOdysseyExplorer* Ship=nullptr;
+    UDirectionalLightComponent* Sun=nullptr;
+    USkyLightComponent* Fill=nullptr;
+    UExponentialHeightFogComponent* Fog=nullptr;
+    UAudioComponent* Gusts=nullptr;
+    UNiagaraComponent* GrainsFX=nullptr;
+    UStaticMeshComponent* Stars=nullptr;
+    UPCGComponent* Sampler=nullptr;
+    TMap<FIntPoint,UInstancedStaticMeshComponent*> Stones;
+};
 class UBoxComponent;
 class AOdysseyNomad;
 class AOdysseySpider;
@@ -72,9 +111,28 @@ class ODYSSEYGAMEPLAY_API AOdysseySurfaceOperations : public AActor
     GENERATED_BODY()
 public:
     AOdysseySurfaceOperations();
+#if WITH_EDITOR
+    UFUNCTION(BlueprintCallable, Category="Odyssey|Region")
+    static FString ConfigureRegion(UWorld* World);
+#endif
     static bool Enabled(UWorld* World);
     static AOdysseySurfaceOperations* Get(const UObject* Context);
     static FVector Datum();
+    static bool Planet(const UWorld* W);
+    FHorizonRegion Region;
+    double Traverse=0;
+    FVector Camp{5800,0,0},Mouth{6850,0,0},Vein{9940,0,0};
+    FVector Far(FVector Point) const {Point.X+=Traverse;return Point;}
+    FString WeatherLabel() const;
+    FString ThermalLabel() const;
+    FString HorizonAction() const;
+    void Forecast(EHorizonWeather State);
+    float Coverage(FVector Where) const;
+    bool HorizonOrder();
+    bool SurveyVisible(int Id) const;
+    void Daylight(float Dt);
+    FVector LandingSite() const;
+    FString CheckpointName() const;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void Tick(float Dt) override;
@@ -174,4 +232,15 @@ private:
     void Notify(FString Message);
     void Advance(int Job);
     void UpdateSurvey();
+    void InitializeRegion();
+    void SetupHorizon();
+    void PlanetTick(float Dt);
+    void Regolith(FVector Focus);
+    void SwitchLayers();
+    void LavaTube();
+    bool FlyAhead();
+    void Prospect(FVector Here,float Radius);
+    bool Chart(int Id);
+    bool LaunchDescent();
+    void RestoreShip();
 };
