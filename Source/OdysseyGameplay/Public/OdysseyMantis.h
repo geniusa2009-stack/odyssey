@@ -51,6 +51,10 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<UBoxComponent>> WheelsProxy;
     UPROPERTY(Transient) TObjectPtr<UBoxComponent> Leaf;
     UPROPERTY(Transient) TObjectPtr<UBoxComponent> Tread;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UTextRenderComponent>> Readouts;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> DisplayFaces;
+    void BuildReadouts();
+    void RefreshReadouts();
     Phase Mode=Phase::Ground;
     bool bDoor=false,bCrab=false,bCleared=false;
     float Door=0,Rail=0,Spool=0,PhaseTime=0,LiftTarget=0,ReserveTime=0;

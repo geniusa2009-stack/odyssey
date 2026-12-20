@@ -9,6 +9,7 @@
 #include "OdysseyPlayerCameraManager.h"
 #include "OdysseyAvatarComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -48,6 +49,20 @@ struct FTrip
     bool bIssued=false,bCaptured=false;
     FString PoseDir;
     AOdysseyPlayerCameraManager* Cam()const{return CastChecked<AOdysseyPlayerCameraManager>(PC->PlayerCameraManager);}
+    bool LivePanels(const TCHAR* Expected) const
+    {
+        TInlineComponentArray<UTextRenderComponent*> Displays(N.Get());
+        int Found=0;
+        for(auto* D:Displays)
+        {
+            if(!D->IsVisible())continue;
+            const FString Line=D->Text.ToString();
+            if(D->GetName()==TEXT("ScoutReadout0") && Line.Contains(TEXT("BAT ")) && Line.Contains(TEXT("FAN ")))++Found;
+            if(D->GetName()==TEXT("ScoutReadout1") && Line.StartsWith(Expected) && Line.Contains(TEXT("AGL ")))++Found;
+            if(D->GetName()==TEXT("ScoutReadout2") && Line.Contains(TEXT("GRADE ")))++Found;
+        }
+        return Found==3;
+    }
     void Capture()
     {
         if (PoseDir.IsEmpty()) return;
@@ -236,6 +251,7 @@ struct FTrip
                 Number,Reach,FootError,Hip,CameraError,Shoulder,Roof));
             if(Reach>3 || FootError>6 || Hip>14 || CameraError>5 || Roof<=0 || Shoulder<=0 || Eye.Z<112 || FMath::Abs(Eye.Y)>6)
                 return Fail(FString::Printf(TEXT("seat and sightline %s"),*Eye.ToString()));
+            if(!LivePanels(TEXT("GROUND")))return Fail(TEXT("ground console telemetry"));
             if(Number<6)return Next(E::Leave);
             if(bScout)
             {
@@ -320,6 +336,7 @@ struct FTrip
             if(Phase!=Mode::Hover || N->HeightAGL()<1.8)return false;
             if(!bRideLift || !bIntermediate || N->Extension()<.999 || N->FanPower()<.999 ||
                N->PartPose(TEXT("Duct0")).GetLocation().Y>-259 || N->ToggleDoor())return Fail(TEXT("deployment or airborne interlock"));
+            if(!LivePanels(TEXT("HOVER")))return Fail(TEXT("hover console telemetry"));
             Test->AddInfo(FString::Printf(TEXT("MT_HOVER %.2f m"),N->HeightAGL()));
             if(bScout)return Next(E::Cruise);
             if(!Router->DispatchAction(Act::ModeCycle))return Fail(TEXT("VTOL switch"));
@@ -327,6 +344,7 @@ struct FTrip
             return Next(E::Climb);
         case E::Climb:
             if(Phase!=Mode::VTOL || N->HeightAGL()<7.4)return false;
+            if(!LivePanels(TEXT("VTOL")))return Fail(TEXT("VTOL console telemetry"));
             Test->AddInfo(FString::Printf(TEXT("MT_TAKEOFF %.2f m"),N->HeightAGL()));
             return Next(E::Cruise);
         case E::Cruise:

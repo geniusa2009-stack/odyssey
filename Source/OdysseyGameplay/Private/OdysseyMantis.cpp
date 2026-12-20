@@ -3,6 +3,8 @@
 #include "Components/BoxComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -83,6 +85,7 @@ void AOdysseyMantis::BeginPlay()
     }
     if(Parts.Num()!=UE_ARRAY_COUNT(Mantis::MantisPieces)){DisableVehicle(TEXT("Missing scout module"));return;}
     ConfigureAccess();
+    BuildReadouts();
     auto Light=[&](FVector At,FRotator Look,float PowerIn,float Range,float Cone,FLinearColor Color)
     {
         ULocalLightComponent* L;
@@ -469,6 +472,79 @@ void AOdysseyMantis::MoveCarriages(float Dt)
             Start+Stroke,FRotator(0,(S<0?180.:0.)+S*F*Rotation,0));
     }
 }
+// Fit the live faces below the three engraved headers in scout.py. The
+// console is in centimetres here, with Blender +Y mapped to forward +X.
+void AOdysseyMantis::BuildReadouts()
+{
+    auto* Glass=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Vehicles/Explorer/Finishes/MI_EX_Screen.MI_EX_Screen"));
+    auto* Blank=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if(!ensure(Glass && Blank))return;
+    auto* Console=Parts.FindChecked(TEXT("Console")).Get();
+    for(int I=0;I<3;++I)
+    {
+        const int Side=I-1;
+        const FVector Center=Side?FVector(97.6,41.1*Side,114.8):FVector(106.7,0,116.3);
+        const FQuat Turn(FVector::UpVector,FMath::DegreesToRadians(25.*Side));
+        const FVector Normal=Turn.RotateVector(FVector(-.924,0,.383).GetSafeNormal());
+        const FVector Up=Turn.RotateVector(FVector(.383,0,.924).GetSafeNormal());
+        const FQuat Face=FRotationMatrix::MakeFromXZ(Normal,Up).ToQuat();
+        const FVector At=Center-Up*2.1+Normal*6.8;
+        auto* Back=NewObject<UStaticMeshComponent>(this,Mantis::Key(TEXT("DisplayFace"),I));
+        Back->SetupAttachment(Console);
+        Back->SetStaticMesh(Blank);
+        Back->SetMaterial(0,Glass);
+        Back->SetRelativeLocationAndRotation(At,Face);
+        Back->SetRelativeScale3D(FVector(.003,Side?.239:.44,.184));
+        Back->SetCastShadow(false);
+        Back->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Back->SetCanEverAffectNavigation(false);
+        Back->SetCullDistance(210);
+        Back->SetVisibility(false);
+        Back->RegisterComponent();
+        DisplayFaces.Add(Back);
+
+        auto* Text=NewObject<UTextRenderComponent>(this,Mantis::Key(TEXT("ScoutReadout"),I));
+        Text->SetupAttachment(Console);
+        Text->SetRelativeLocationAndRotation(At+Normal*.26,Face);
+        Text->SetHorizontalAlignment(EHTA_Center);
+        Text->SetVerticalAlignment(EVRTA_TextCenter);
+        Text->SetTextRenderColor(FColor(170,233,238));
+        Text->SetWorldSize(Side?2.55f:3.05f);
+        Text->SetCastShadow(false);
+        Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Text->SetCullDistance(210);
+        Text->SetVisibility(false);
+        Text->RegisterComponent();
+        Readouts.Add(Text);
+    }
+}
+
+void AOdysseyMantis::RefreshReadouts()
+{
+    if(Readouts.Num()!=3)return;
+    const TCHAR* State=Mode==Phase::Ground?(bCrab?TEXT("CRAB"):TEXT("GROUND")):
+        Mode==Phase::Deploy?TEXT("DEPLOY"):Mode==Phase::Hover?TEXT("HOVER"):
+        Mode==Phase::VTOL?TEXT("VTOL"):Mode==Phase::Land?TEXT("LAND"):TEXT("STOW");
+    const int Bearing=FMath::RoundToInt(FRotator::ClampAxis(GetActorRotation().Yaw))%360;
+    const FString Values[]={
+        FString::Printf(TEXT("%s<br>BAT %03d%%<br>FAN %03d%%<br>RAIL %03d%%"),
+            IsEngineRunning()?TEXT("ONLINE"):TEXT("STANDBY"),FMath::RoundToInt(100*Fuel),
+            FMath::RoundToInt(100*Spool),FMath::RoundToInt(100*Rail)),
+        FString::Printf(TEXT("%s   %03d DEG<br>%04.1f M/S<br>AGL %04.1f M<br>V/S %+.1f M/S"),
+            State,Bearing,GetSpeedMs(),AltitudeAGLm,Velocity.Z*.01),
+        (SurveyRange<0?FString(TEXT("NO RETURN<br>GRADE --")):
+            FString::Printf(TEXT("%04.1f M<br>GRADE %.0f"),SurveyRange,Grade))+
+            (Flying()?FString::Printf(TEXT("<br>%.0f S LEFT<br>%.0f M OUT"),FMath::Max(0.f,ReserveTime),
+                FVector::Dist2D(Origin,GetActorLocation())*.01):
+                FString::Printf(TEXT("<br>%d/4 GEAR<br>%s"),Contacts,bParkingBrake?TEXT("PARK"):bReverse?TEXT("REVERSE"):TEXT("DRIVE")))
+    };
+    for(int I=0;I<3;++I)
+    {
+        auto* Text=Readouts[I].Get();
+        if(Text->Text.ToString()!=Values[I])Text->SetText(FText::FromString(Values[I]));
+    }
+}
+
 // Low-rate terrain survey through the central nose aperture. Inert while unoccupied.
 void AOdysseyMantis::ScanTerrain(float Dt)
 {
@@ -486,12 +562,23 @@ void AOdysseyMantis::ScanTerrain(float Dt)
         SurveyRange=Hit.Distance*.01f;
         Grade=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(Hit.ImpactNormal.Z),0.f,1.f)));
     }
+    RefreshReadouts();
 }
 
 void AOdysseyMantis::UpdateVisuals(float Dt)
 {
     if(!Leaf || !Tread || Lamps.Num()!=8)return;
-    if(IsOccupied())ScanTerrain(Dt);
+    const bool Occupied=IsOccupied();
+    if(Readouts.Num()==3 && Readouts[0]->IsVisible()!=Occupied)
+    {
+        for(int I=0;I<3;++I)
+        {
+            Readouts[I]->SetVisibility(Occupied);
+            DisplayFaces[I]->SetVisibility(Occupied);
+        }
+        NextSurvey=0;
+    }
+    if(Occupied)ScanTerrain(Dt);
     if(Door!=(bDoor?1.f:0.f))
     {
         Door=FMath::FInterpConstantTo(Door,bDoor?1.f:0.f,Dt,.83f);
